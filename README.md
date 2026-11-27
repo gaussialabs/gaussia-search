@@ -8,7 +8,7 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.6.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.7.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
@@ -19,7 +19,9 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
   or `--cache-dir`) under their MAST file names. With `--sectors` and a full cache, no
   network call is made; `--offline` guarantees it, `--no-cache` keeps nothing.
 - Reads local TESS SPOC light curves (FITS, `PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
-- Quality mask → normalize → sliding-median detrend → upward outlier clip, per file.
+- Quality mask → normalize → detrend → upward outlier clip, per file. Detrend is a
+  1-day sliding median (default) or a sliding Tukey biweight (`--detrend biweight`,
+  as recommended by Hippke et al. 2019, *wotan*).
 - Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
 - BLS search (`astropy.timeseries.BoxLeastSquares`) over a log-uniform period grid
   (0.5 d to 20 d or half the baseline) and 8 durations (1 h to 6 h).
@@ -85,6 +87,10 @@ committed golden vector, and canonical JSON matches `tests/vectors/canonical.jso
 - A full cache hit skips the MAST query, so a cached file stays in use even if MAST
   later reprocesses that sector. The input `sha256` in the result shows exactly which
   file was searched; delete the cached file to fetch the new one.
+
+- On L 98-59 sectors 61-65 the biweight changes little: SNR 65.1 / 29.1 / 24.2 vs
+  64.6 / 29.0 / 24.0 with the median, and it is about 2x slower (16 s vs 9 s). It helps
+  most near bright outliers and short systematics that a median follows.
 
 ## License
 

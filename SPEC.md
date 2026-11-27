@@ -72,6 +72,10 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 3. **Normalize:** divide flux by its median.
 4. **Detrend** [`sliding_median`, window `1.0` d]: the trend at each point is the median
    of all fluxes with `|t_j − t_i| ≤ window/2`; flux is divided by the trend.
+   `biweight` uses the same window with a Tukey biweight location instead of the median:
+   start at the median, `u = (x − loc)/(c·MAD)` with `c = 5` (`config.biweight_c`), weights
+   `(1 − u²)²` for `|u| < 1` else 0, `loc = Σwx/Σw`, at most 10 iterations, stop when `loc`
+   moves by less than 1e-10.
 5. **Clip** [`4.0`]: σ = 1.4826 × MAD of the detrended flux; drop points above
    `1 + 4σ` (flares, cosmic rays). Dips are never clipped.
 5b. **Stitch.** Steps 2–5 run on each file (segment) separately. The cleaned segments are

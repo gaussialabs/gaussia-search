@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.7.0
+
+- `--detrend biweight`: sliding Tukey biweight location (c = 5, at most 10 iterations) over
+  the same time window as the median. Recorded in `config.detrend` and `config.biweight_c`.
+- Measured on TIC 307210830 sectors 61-65: SNR 65.1 / 29.1 / 24.2 with the biweight vs
+  64.6 / 29.0 / 24.0 with the median, same periods, about 2x slower. The default stays
+  `sliding_median`.
+- Tests: the biweight matches the median on clean noise, stays within half the median's
+  error next to a +1% bright excursion, follows slow variability, recovers a transit.
+
 ## v0.6.0
 
 - Faster search: the BLS period grid is split into chunks run on threads (`--workers`,
