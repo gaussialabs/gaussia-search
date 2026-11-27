@@ -1,4 +1,4 @@
-"""The search pipeline: quality mask, normalize, detrend, clip, iterative BLS.
+"""The search pipeline: quality mask, normalize, detrend, clip, iterative BLS, vetting.
 
 Every step is listed in SPEC.md with its exact parameters. Nothing here reads a
 clock, a random number generator or the environment, so the same input and the
@@ -44,6 +44,7 @@ class Config:
     mask_width_factor: float = 2.0  # mask +-(factor/2)*duration around each found transit
     max_periods: int = 2_000_000
     min_points: int = 500
+    vet_sigma: float = 3.0
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -126,6 +127,10 @@ def period_grid(baseline: float, cfg: Config) -> np.ndarray:
     return np.array([pmin * math.exp(k * step) for k in range(n)], dtype=np.float64)
 
 
+def _pair(v) -> tuple[float, float]:
+    return float(v[0]), float(v[1])
+
+
 def _sigma(depth: float, err: float) -> float:
     return depth / err if err > 0 and math.isfinite(err) else float("nan")
 
@@ -169,6 +174,17 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
         # Report the first transit epoch at or after the start of the data.
         t0 = t0 + period * math.ceil((float(t[0]) - t0) / period)
         depth, depth_err = float(res.depth[i]), float(res.depth_err[i])
+        d_odd, e_odd = _pair(stats["depth_odd"])
+        d_even, e_even = _pair(stats["depth_even"])
+        d_sec, e_sec = _pair(stats["depth_phased"])
+        oe_err = math.hypot(e_odd, e_even)
+        oe_sigma = abs(d_odd - d_even) / oe_err if oe_err > 0 else float("nan")
+        sec_sigma = _sigma(d_sec, e_sec)
+        flags = []
+        if math.isfinite(oe_sigma) and oe_sigma > cfg.vet_sigma:
+            flags.append("odd_even_mismatch")
+        if math.isfinite(sec_sigma) and sec_sigma > cfg.vet_sigma:
+            flags.append("secondary_eclipse")
         counts = np.asarray(stats["per_transit_count"])
         peaks.append(
             {
@@ -183,6 +199,17 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
                 "power": float(res.power[i]),
                 "n_transits": int(np.count_nonzero(counts > 0)),
                 "n_in_transit": int(counts.sum()),
+                "vetting": {
+                    "depth_odd": d_odd,
+                    "depth_odd_err": e_odd,
+                    "depth_even": d_even,
+                    "depth_even_err": e_even,
+                    "odd_even_sigma": oe_sigma,
+                    "secondary_depth": d_sec,
+                    "secondary_depth_err": e_sec,
+                    "secondary_sigma": sec_sigma,
+                },
+                "flags": flags,
             }
         )
         width = cfg.mask_width_factor * duration
