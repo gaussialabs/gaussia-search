@@ -1,0 +1,215 @@
+"""The search pipeline: quality mask, normalize, detrend, clip, iterative BLS.
+
+Every step is listed in SPEC.md with its exact parameters. Nothing here reads a
+clock, a random number generator or the environment, so the same input and the
+same pinned library versions give the same numbers.
+"""
+
+from __future__ import annotations
+
+import math
+import platform
+from dataclasses import asdict, dataclass
+
+import numpy as np
+
+from . import __version__
+from .canonical import seal
+from .detrend import sliding_median
+from .lightcurve import InputError, LightCurve
+
+SCHEMA = "gaussia-search/result/v1"
+
+# Robust sigma from the median absolute deviation, for Gaussian noise.
+MAD_TO_SIGMA = 1.4826
+
+# Default box durations in days (1 h to 6 h).
+DEFAULT_DURATIONS = (0.04, 0.06, 0.08, 0.10, 0.125, 0.15, 0.20, 0.25)
+
+
+@dataclass(frozen=True)
+class Config:
+    quality_mask: str = "nonzero"  # drop every cadence whose QUALITY flag is not 0
+    detrend: str = "sliding_median"
+    detrend_window_days: float = 1.0
+    clip_upper_sigma: float = 4.0  # drop upward outliers (flares, cosmic rays) only
+    period_min_days: float = 0.5
+    period_max_days: float = 20.0  # also capped at half the baseline (>= 2 transits)
+    durations_days: tuple[float, ...] = DEFAULT_DURATIONS
+    period_oversample: float = 3.0
+    bls_objective: str = "likelihood"
+    bls_method: str = "fast"
+    bls_bin_oversample: int = 10
+    top_n: int = 3
+    mask_width_factor: float = 2.0  # mask +-(factor/2)*duration around each found transit
+    max_periods: int = 2_000_000
+    min_points: int = 500
+
+    def to_dict(self) -> dict:
+        d = asdict(self)
+        d["durations_days"] = [float(x) for x in self.durations_days]
+        return d
+
+
+class SearchError(RuntimeError):
+    """The search cannot run on this input with this configuration."""
+
+
+def tool_versions() -> dict:
+    import astropy
+
+    return {
+        "gaussia_search": __version__,
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "astropy": astropy.__version__,
+    }
+
+
+def robust_sigma(x: np.ndarray) -> float:
+    med = np.median(x)
+    return float(MAD_TO_SIGMA * np.median(np.abs(x - med)))
+
+
+def prepare(lc: LightCurve, cfg: Config) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Quality-mask, normalize, detrend and clip one segment."""
+    n_in = int(lc.time.size)
+    good = np.isfinite(lc.time) & np.isfinite(lc.flux)
+    if cfg.quality_mask == "nonzero":
+        good &= lc.quality == 0
+    t = lc.time[good]
+    f = lc.flux[good]
+    order = np.argsort(t, kind="stable")
+    t, f = t[order], f[order]
+    n_q = int(t.size)
+    stats = {"n_input": n_in, "n_after_quality": n_q, "n_used": 0}
+    if n_q == 0:
+        return t, f, stats
+    med = np.median(f)
+    if not med > 0:
+        raise InputError(f"{lc.source['name']}: median flux is not positive")
+    f = f / med
+    trend = sliding_median(t, f, cfg.detrend_window_days)
+    r = f / trend
+    sig = robust_sigma(r)
+    keep = r <= 1.0 + cfg.clip_upper_sigma * sig if sig > 0 else np.ones(r.size, dtype=bool)
+    t, r = t[keep], r[keep]
+    stats["n_used"] = int(t.size)
+    return t, r, stats
+
+
+def period_grid(baseline: float, cfg: Config) -> np.ndarray:
+    """Log-uniform period grid.
+
+    Adjacent periods differ by a factor ``exp(step)`` with
+    ``step = min(durations) / (oversample * baseline)``, so over the full baseline
+    a transit drifts by at most ``min(durations) / oversample`` between grid points.
+    Built with Python's ``math.exp`` element by element (not numpy's vectorized exp)
+    so the grid does not depend on which SIMD code path numpy picks on a CPU.
+    """
+    pmin = cfg.period_min_days
+    pmax = min(cfg.period_max_days, baseline / 2.0)
+    if pmax <= pmin:
+        raise SearchError(
+            f"baseline {baseline:.2f} d is too short: need period_max ({pmax:.2f} d) "
+            f"> period_min ({pmin:.2f} d)"
+        )
+    if max(cfg.durations_days) >= pmin:
+        raise SearchError("the longest duration must be shorter than period_min_days")
+    step = min(cfg.durations_days) / (cfg.period_oversample * baseline)
+    n = int(math.floor(math.log(pmax / pmin) / step)) + 1
+    if n > cfg.max_periods:
+        raise SearchError(
+            f"period grid would have {n} periods (limit {cfg.max_periods}); the baseline "
+            f"({baseline:.1f} d) is too long. Search fewer or contiguous sectors."
+        )
+    return np.array([pmin * math.exp(k * step) for k in range(n)], dtype=np.float64)
+
+
+def _sigma(depth: float, err: float) -> float:
+    return depth / err if err > 0 and math.isfinite(err) else float("nan")
+
+
+def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict], dict]:
+    """Iterative BLS: find the best peak, mask its transits, search again, top_n times."""
+    from astropy.timeseries import BoxLeastSquares
+
+    baseline = float(t[-1] - t[0])
+    periods = period_grid(baseline, cfg)
+    durations = np.array(cfg.durations_days, dtype=np.float64)
+    sigma = robust_sigma(y)
+    if not sigma > 0:
+        raise SearchError("flux has zero scatter after detrending")
+    grid = {
+        "n_periods": int(periods.size),
+        "period_min_days": float(periods[0]),
+        "period_max_days": float(periods[-1]),
+        "log_step": float(math.log(periods[1] / periods[0])) if periods.size > 1 else 0.0,
+    }
+    peaks: list[dict] = []
+    active = np.ones(t.size, dtype=bool)
+    for rank in range(1, cfg.top_n + 1):
+        tt, yy = t[active], y[active]
+        if tt.size < cfg.min_points:
+            break
+        dy = np.full(tt.size, sigma)
+        bls = BoxLeastSquares(tt, yy, dy)
+        res = bls.power(
+            periods,
+            durations,
+            objective=cfg.bls_objective,
+            method=cfg.bls_method,
+            oversample=cfg.bls_bin_oversample,
+        )
+        i = int(np.argmax(res.power))
+        period = float(res.period[i])
+        duration = float(res.duration[i])
+        t0 = float(res.transit_time[i])
+        stats = bls.compute_stats(period, duration, t0)
+        # Report the first transit epoch at or after the start of the data.
+        t0 = t0 + period * math.ceil((float(t[0]) - t0) / period)
+        depth, depth_err = float(res.depth[i]), float(res.depth_err[i])
+        counts = np.asarray(stats["per_transit_count"])
+        peaks.append(
+            {
+                "rank": rank,
+                "period_days": period,
+                "t0": t0,
+                "duration_days": duration,
+                "depth": depth,
+                "depth_err": depth_err,
+                "depth_ppm": depth * 1e6,
+                "snr": _sigma(depth, depth_err),
+                "power": float(res.power[i]),
+                "n_transits": int(np.count_nonzero(counts > 0)),
+                "n_in_transit": int(counts.sum()),
+            }
+        )
+        width = cfg.mask_width_factor * duration
+        active &= ~bls.transit_mask(t, period, width, t0)
+    return peaks, {"grid": grid, "noise_ppm": sigma * 1e6}
+
+
+def run(lc: LightCurve, cfg: Config, target: dict | None = None) -> dict:
+    """Run the full search over one light curve and return the sealed result."""
+    t, y, st = prepare(lc, cfg)
+    if t.size < cfg.min_points:
+        raise SearchError(f"only {t.size} usable points (need {cfg.min_points})")
+    peaks, info = search_arrays(t, y, cfg)
+    doc = {
+        "schema": SCHEMA,
+        "tool": tool_versions(),
+        "target": target,
+        "input": {**lc.source, **st},
+        "config": cfg.to_dict(),
+        "data": {
+            "n_points": int(t.size),
+            "time_start": float(t[0]),
+            "time_end": float(t[-1]),
+            "baseline_days": float(t[-1] - t[0]),
+            "noise_ppm": info["noise_ppm"],
+        },
+        "grid": info["grid"],
+        "peaks": peaks,
+    }
+    return seal(doc)
