@@ -28,3 +28,15 @@ jobs:
           uv run gaussia-search hash out.json
           # A missing input must exit 2.
           uv run gaussia-search file does-not-exist.csv || test $? -eq 2
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t gaussia-search:ci .
+      - name: Container output matches the golden vector byte for byte
+        run: |
+          docker run --rm -v "$PWD/tests/vectors:/work:ro" gaussia-search:ci \
+            file synthetic.csv --progress none > container.json
+          python3 -c "import json,sys; a=json.load(open('container.json')); b=json.load(open('tests/vectors/synthetic.expected.json')); sys.exit(a['result_hash'] != b['result_hash'])"
+          cmp container.json tests/vectors/synthetic.expected.json
