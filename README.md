@@ -1,118 +1,189 @@
 # gaussia-search
 
 The search step of a [Gaussia](https://gaussia.app) node: a deterministic Box Least
-Squares (BLS) transit search over TESS light curves that ends in a `result_hash`.
+Squares (BLS) transit search over public NASA TESS light curves that ends in a
+`result_hash`.
 
-Gaussia is a volunteer search for exoplanet candidates in open NASA TESS data. Every
-job runs on two random nodes, and each node commits a hash of its result before it sees
-the other's (blind matching). That only works if two honest nodes get byte-identical
+Gaussia is a volunteer search for exoplanet candidates in open TESS data. In the design,
+every job runs on two random nodes, and each node commits a hash of its result before it
+sees the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.9.1, early. Gaussia itself is a concept; the node, coordinator, review page
-and contracts described in the whitepaper do not exist yet. This repo is the first piece.
+**Status: v0.9.2.** This repo is the first working piece of Gaussia. The rest of the
+system in the whitepaper (job coordinator, matching, AI filter, review page, contracts,
+payouts) is not built yet; see [What is and isn't here](#what-is-and-isnt-here).
+
+## Real run: L 98-59 (TIC 307210830)
+
+```sh
+uv run gaussia-search tic 307210830 --sectors 61-65 --json examples/l98-59-s61-65.json
+```
+
+```
+sector 61: cached tess2023018032328-s0061-0000000307210830-0250-s
+...
+sector 65: cached tess2023124020739-s0065-0000000307210830-0259-s
+points 86979  baseline 132.66 d  noise 788 ppm  periods searched 36703
+#1  P=3.69050 d  t0=2965.3421  dur=0.96 h  depth=1687 ppm  SNR=64.6  SDE=41.0  transits=32
+#2  P=2.25301 d  t0=2965.8861  dur=0.96 h  depth=583 ppm  SNR=29.0  SDE=30.8  transits=56
+#3  P=7.45075 d  t0=2964.6501  dur=0.96 h  depth=883 ppm  SNR=24.0  SDE=27.8  transits=16
+sha256:905cb9806da91f68403c2c0bae716033a85928013836826980bfee3c08acc384
+```
+
+(On the first run the five files, 1.9 to 2.0 MB each, are downloaded instead of read from the
+cache; the result is the same.)
+
+The three peaks are the three known transiting planets, compared with the NASA Exoplanet
+Archive default solutions (Cadieux et al. 2025):
+
+| Peak | Found P (d) | Catalog P (d) | Difference | Found depth | Catalog depth |
+|---|---|---|---|---|---|
+| 1 | 3.6904983 | 3.6906764 (L 98-59 c) | −1.8e-4 d (−0.005%) | 1687 ppm | 1486 ppm |
+| 2 | 2.2530072 | 2.2531140 (L 98-59 b) | −1.1e-4 d (−0.005%) | 583 ppm | 589 ppm |
+| 3 | 7.4507475 | 7.4507290 (L 98-59 d) | +1.9e-5 d (+0.0002%) | 883 ppm | 1445 ppm |
+
+Each period is within about one step of the period grid (ΔP/P = 1.0e-4 for this
+baseline). None of the three trips a vetting flag. The full result, with input file
+hashes and every vetting number, is
+[`examples/l98-59-s61-65.json`](examples/l98-59-s61-65.json); check it with
+`gaussia-search hash examples/l98-59-s61-65.json`. A network test (`--run-network`)
+re-downloads these five sectors and asserts all three periods within 2e-4.
+
+These are known planets (TOI-175). Finding them shows the search works; it is not a
+discovery. The catalog cross-match that would filter them out is not built yet.
 
 ## What it does
 
-- `gaussia-search tic <TIC> --sectors 61-65` fetches the star's SPOC 2-minute light
-  curves straight from MAST's public HTTP API (no account, no token) and searches them.
-- Downloads are cached in `~/.cache/gaussia-search/mast/` (or `$GAUSSIA_SEARCH_CACHE`,
-  or `--cache-dir`) under their MAST file names. With `--sectors` and a full cache, no
-  network call is made; `--offline` guarantees it, `--no-cache` keeps nothing.
-- Reads local TESS SPOC light curves (FITS, `PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
-- Quality mask → normalize → detrend → upward outlier clip, per file. Detrend is a
-  1-day sliding median (default) or a sliding Tukey biweight (`--detrend biweight`,
-  as recommended by Hippke et al. 2019, *wotan*).
-- Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
-- BLS search (`astropy.timeseries.BoxLeastSquares`) over a log-uniform period grid
-  (0.5 d to 20 d or half the baseline) and 8 durations (1 h to 6 h).
-- The BLS period grid runs on all CPU threads (`--workers`, max 16 by default) with
-  bit-identical output to a single thread: 5 sectors of L 98-59 (87k points, 36,703
-  periods, 3 peaks) take 9 s with 20 threads vs 43 s with one on the dev machine.
-- Iterative peaks: finds the best signal, masks its transits, searches again (top 3).
-- Reports period, t0, duration, depth, SNR, power, SDE and transit count per peak.
-- Vetting numbers per peak: odd vs even transit depth and a secondary eclipse check at
-  phase 0.5, with `odd_even_mismatch` / `secondary_eclipse` flags above 3σ. These are
-  the standard eclipsing-binary tests; they flag, they do not decide.
-- `single_transit` flag when only one transit has data or one event carries more than
-  80% of the signal (a lone dip or a systematic folded with noise).
-- Canonical JSON with a `result_hash` (sha256), input file hashes and tool versions.
-- `gaussia-search hash` recomputes and checks the hash of any result file.
+- **Fetch.** `gaussia-search tic <TIC> [--sectors 61-65]` lists the star's SPOC 2-minute
+  light curves through MAST's public API and downloads them over plain HTTPS (no account,
+  no token). Multi-sector DV files and 20-second files are skipped.
+- **Cache.** Files are kept under their MAST names in `~/.cache/gaussia-search/mast/`
+  (`$GAUSSIA_SEARCH_CACHE` or `--cache-dir`). With `--sectors` and a full cache, MAST is not
+  contacted; `--offline` guarantees that, `--no-cache` keeps nothing.
+- **Local files.** `gaussia-search file a.fits b.fits` takes SPOC FITS files
+  (`PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
+- **Clean.** Per file: drop flagged cadences (`QUALITY != 0`), normalize by the median,
+  detrend with a 1-day sliding median (default) or sliding Tukey biweight
+  (`--detrend biweight`), clip upward outliers above 4σ. Dips are never clipped.
+- **Stitch.** Cleaned sectors are merged into one series. File order does not matter.
+- **Search.** `astropy.timeseries.BoxLeastSquares` over a log-uniform period grid
+  (0.5 d to 20 d, at most half the baseline) and 8 durations (1 h to 6 h). The grid is
+  spaced so a transit drifts by at most a third of the shortest duration across the
+  baseline.
+- **Peaks.** Finds the best signal, masks its transits, searches again: top 3 by default.
+  Each peak has period, t0, duration, depth, SNR, power, SDE and transit counts.
+- **Vetting numbers.** Odd vs even transit depth, depth at phase 0.5 (secondary eclipse),
+  and the share of the signal carried by the strongest single event, with
+  `odd_even_mismatch`, `secondary_eclipse` and `single_transit` flags. They flag; they do
+  not decide.
+- **Hash.** Canonical JSON (sorted keys, floats as `%.7e`) with `result_hash` = sha256,
+  including input file hashes, every parameter and the tool versions.
+  `gaussia-search hash <file>` recomputes and checks it (exit 1 on mismatch).
+- **Threads.** The period grid runs on up to 16 threads (`--workers`) with output
+  bit-identical to one thread. The L 98-59 run above takes 9 s with 20 threads vs 43 s
+  with one on the dev machine (Intel i7-12700H, 20 threads).
+- **Node mode.** `--progress jsonl` writes JSON Lines events to stderr (`fetch`,
+  `segment`, `grid`, `peak`, `result`, `error`). Exit codes: 0 ok, 1 hash mismatch,
+  2 bad input or options, 3 fetch or search failure.
+- **Container.** A Dockerfile with both base images pinned by digest.
 
-## What it does not do (yet)
+## What is and isn't here
 
-- No transit shape test, no catalog cross-match (known TOIs are not filtered), no AI
-  filter, no review, no on-chain seal, no payouts.
-- No GPU code. BLS runs on the CPU through astropy.
-- Results are **signals**, not candidates and never planets.
+How this repo maps to the [whitepaper](https://gaussia.app) steps:
+
+| Whitepaper | Here |
+|---|---|
+| Search: download public TESS light curves, detrend, BLS with pinned open-source tools | Yes: this repo |
+| Same container on every node, pinned by digest; anyone can re-run any job | Yes: Dockerfile + `uv.lock`; same input gives the same `result_hash` |
+| Hash of the result for blind matching | Yes: `result_hash` (SPEC.md). The commit-reveal protocol itself is not here |
+| Standard binary tests: odd/even depths, secondary eclipse | Yes, as metrics and flags. Transit shape test: not yet |
+| GPU-accelerated BLS | Planned. BLS runs on the CPU (threaded) today |
+| Two-node matching, third-node tiebreak, job coordinator | Planned, not in this repo |
+| AI filter, catalog cross-match against TOIs | Planned, not in this repo |
+| Review page, sealed votes, on-chain seals, USDG payouts, ExoFOP submission | Planned, not in this repo |
+
+Results are **signals**. Gaussia calls a signal a candidate only after the later stages,
+and never a planet: only follow-up observations confirm a planet.
 
 ## Quickstart
 
 ```sh
+git clone <this repo> && cd gaussia-search
 uv sync --frozen
-uv run gaussia-search file tests/vectors/synthetic.csv --json result.json
+uv run gaussia-search tic 307210830 --sectors 61 --json result.json   # one sector
 uv run gaussia-search hash result.json
 ```
 
-Output of the first command on the bundled synthetic light curve (a 2.8 d, 1600 ppm box
-transit injected at t0 = 0.9 into 800 ppm noise):
+Offline, on the bundled synthetic light curve (a 2.8 d, 1600 ppm box transit at t0 = 0.9
+in 800 ppm noise):
 
 ```
+$ uv run gaussia-search file tests/vectors/synthetic.csv --json /dev/null
 points 2880  baseline 19.99 d  noise 800 ppm  periods searched 4492
-#1  P=2.80140 d  t0=0.8940  dur=2.98 h  depth=1422 ppm  SNR=19.4  transits=7
-#2  P=2.68434 d  t0=0.0097  dur=1.44 h  depth=492 ppm  SNR=5.0  transits=8
-#3  P=1.08017 d  t0=0.4084  dur=0.96 h  depth=409 ppm  SNR=4.7  transits=16
-sha256:83dd41667ad4b85deb8494b1f4f47379c4ea1af15c723d054298a0bcd42743e4
+#1  P=2.80140 d  t0=0.8940  dur=2.98 h  depth=1422 ppm  SNR=19.4  SDE=10.8  transits=7
+#2  P=2.68434 d  t0=0.0097  dur=1.44 h  depth=492 ppm  SNR=5.0  SDE=4.8  transits=8
+#3  P=1.08017 d  t0=0.4084  dur=0.96 h  depth=409 ppm  SNR=4.7  SDE=4.3  transits=16
+sha256:2e93670759f33beceaeb91f661dde6a8f09fa1afa79c1f2f70453a929d807642
 ```
 
-Peak 1 is the injected transit. Peaks 2 and 3 (SNR ≈ 5) are noise; the tool reports
-them because it always returns `top_n` peaks. The full JSON is
-[`tests/vectors/synthetic.expected.json`](tests/vectors/synthetic.expected.json).
+Peak 1 is the injected transit. Peaks 2 and 3 (SNR ≈ 5) are noise: the tool always
+returns `top_n` peaks and leaves the cut to later stages.
 
 ## Docker
 
 ```sh
 docker build -t gaussia-search .
-docker run --rm -v gaussia-cache:/cache gaussia-search tic 307210830 --sectors 61-65 --progress jsonl > result.json
+docker run --rm -v gaussia-cache:/cache gaussia-search \
+  tic 307210830 --sectors 61-65 --progress jsonl > result.json
 ```
 
-The image is `python:3.12.13-slim-trixie` plus the locked dependencies, both base images
-pinned by digest, running as a non-root user, with the download cache at `/cache`. The
-container's output on the golden vector is byte-identical to `tests/vectors/synthetic.expected.json`
-(checked in CI), and on TIC 307210830 sectors 61-65 it gives the same `result_hash` as a
-local `uv` install on the dev machine.
+`python:3.12.13-slim-trixie` and `uv` 0.12.22, both pinned by digest, the locked
+dependencies, a non-root user and the cache at `/cache`. The image is 371 MB on disk
+(85 MB compressed). Its output on the golden vector is byte-identical to
+`tests/vectors/synthetic.expected.json` (checked in CI), and its L 98-59 result is
+byte-identical to `examples/l98-59-s61-65.json` made with a local `uv` install.
 
-## Progress for nodes
+## Why plain astropy, not lightkurve
 
-`--progress jsonl` writes one JSON object per line to stderr (`fetch`, `segment`, `grid`,
-`peak`, `result`, `error` with the exit code). `--progress none` is silent. Progress is
-never part of the hashed result. Exit codes: 0 ok, 1 hash mismatch, 2 bad input, 3 fetch
-or search failure.
+The pipeline needs four things: a FITS reader, a running median, BLS and an HTTP GET.
+astropy already ships the first three, and the standard library does HTTP, so the only
+dependencies are `numpy` and `astropy` (plus `pyerfa`, `PyYAML`, `packaging` and
+`astropy-iers-data` that astropy pulls in). lightkurve would add 15 more direct dependencies
+(scipy, pandas, matplotlib, scikit-learn, astroquery, bokeh, s3fs, ...) to pin and hash, and its defaults can
+change between versions. Every step here is a few lines that SPEC.md spells out.
 
 ## Tests
 
 ```sh
-uv run pytest -q
-uv run pytest -q --run-network   # also the tests that call MAST
+uv run pytest -q                  # offline: 70 tests
+uv run pytest -q --run-network    # plus 3 tests that call MAST (2 download sectors)
 ```
 
-Offline: injected transits are recovered, two planets in one light curve are both found,
-quality flags are masked, the output is byte-identical across runs and matches the
-committed golden vector, and canonical JSON matches `tests/vectors/canonical.json`.
+Offline tests cover: injected transits recovered (3 period/depth/duration sets), two
+planets in one light curve, quality masking, multi-sector stitching and order
+independence, cache behaviour without network, MAST response filtering, vetting flags on
+synthetic eclipsing binaries and a lone dip, SDE on signal vs noise, biweight vs median,
+byte-identical output across runs and thread counts, the golden vector, canonical JSON
+vectors, JSONL progress, CLI exit codes and option validation.
 
 ## Honest limits
 
-- The depth of a box fit with a 1-day sliding median is biased low by roughly 10–15%
-  for a 3-hour transit (the median follows part of the dip).
-- Byte equality is tested on x86-64 Linux with the versions in `uv.lock`. Other
-  platforms are untested.
-
-- A full cache hit skips the MAST query, so a cached file stays in use even if MAST
-  later reprocesses that sector. The input `sha256` in the result shows exactly which
-  file was searched; delete the cached file to fetch the new one.
-
-- On L 98-59 sectors 61-65 the biweight changes little: SNR 65.1 / 29.1 / 24.2 vs
-  64.6 / 29.0 / 24.0 with the median, and it is about 2x slower (16 s vs 9 s). It helps
-  most near bright outliers and short systematics that a median follows.
+- TESS has been searched by many pipelines. Most strong signals this finds will be known
+  TOIs, and nothing here filters them yet.
+- BLS fits a box. The shortest duration is 1 hour, so transits shorter than that (L 98-59
+  d, 0.84 h) get a diluted depth (883 vs 1445 ppm above). Depth from a 1-day running
+  median plus a box fit is roughly 10% low for a 3-hour transit on synthetic data.
+- The period grid needs the baseline: 5 contiguous sectors (133 days) is ~37k periods.
+  Sectors years apart make the grid explode; above 2 million periods the tool stops
+  and asks for fewer or contiguous sectors.
+- A full cache hit skips the MAST query, so a cached file stays in use if MAST later
+  reprocesses that sector. The input `sha256` shows which file was searched.
+- Byte equality is tested on x86-64 Linux (host venv and the Docker image) with the
+  versions in `uv.lock`. Other CPUs and platforms are not tested yet. Rounding to 8
+  significant digits hides last-bit noise except when a value sits right on a rounding
+  edge.
+- Every release changes `result_hash` (the tool version is hashed on purpose), so both
+  nodes on a job must run the same release.
 
 ## License
 

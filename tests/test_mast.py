@@ -54,7 +54,12 @@ def test_mast_lists_l98_59():
 @pytest.mark.network
 def test_real_search_finds_l98_59_c(tmp_path):
     out = tmp_path / "r.json"
-    assert cli.main(["tic", str(L98), "--sectors", "61-62", "--json", str(out), "--top", "1"]) == 0
+    assert (
+        cli.main(
+            ["tic", str(L98), "--sectors", "61-62", "--no-cache", "--json", str(out), "--top", "1"]
+        )
+        == 0
+    )
     doc = json.loads(out.read_text())
     assert doc["target"]["tic"] == L98
     assert doc["data"]["sectors"] == [61, 62]
@@ -132,3 +137,20 @@ def test_partial_cache_downloads_only_missing(monkeypatch, tmp_path):
     paths = cli.fetch_tic(L98, [61, 62], str(tmp_path))
     assert fetched == [need]
     assert len(paths) == 2
+
+
+@pytest.mark.network
+def test_real_search_finds_all_three_l98_59_planets(tmp_path):
+    """The README example: sectors 61-65 recover L 98-59 b, c and d.
+
+    Catalog periods: NASA Exoplanet Archive default solutions (Cadieux et al. 2025).
+    The tolerance is about two steps of the period grid (step dP/P = 1.0e-4 here).
+    """
+    out = tmp_path / "r.json"
+    assert cli.main(["tic", str(L98), "--sectors", "61-65", "--no-cache", "--json", str(out)]) == 0
+    doc = json.loads(out.read_text())
+    found = sorted(p["period_days"] for p in doc["peaks"])
+    catalog = [2.253114, 3.6906764, 7.450729]  # b, c, d
+    for f, c in zip(found, catalog, strict=True):
+        assert f == pytest.approx(c, rel=2e-4)
+    assert all(p["flags"] == [] for p in doc["peaks"])

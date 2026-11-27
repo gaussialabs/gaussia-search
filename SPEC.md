@@ -100,6 +100,17 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
    × duration total), and search the remaining points again. Stop after `top_n` peaks or
    when fewer than `min_points` [`500`] remain.
 
+### Config fields
+
+`quality_mask`, `detrend`, `detrend_window_days`, `biweight_c` (only when `detrend` is
+`biweight`), `clip_upper_sigma`, `period_min_days`, `period_max_days`, `durations_days`,
+`period_oversample`, `bls_objective`, `bls_method`, `bls_bin_oversample`, `top_n`,
+`mask_width_factor`, `max_periods`, `min_points`, `vet_sigma`, `single_event_fraction`.
+All are hashed. A config is rejected before any input is read if a float is not finite
+and > 0, `period_max_days <= period_min_days`, a duration is not > 0, an integer is
+below 1, or `single_event_fraction` is outside (0, 1]. Thread count (`--workers`), cache
+location and progress mode are run options, not config, and are never hashed.
+
 ## 5. Peak fields
 
 | Field | Meaning |
