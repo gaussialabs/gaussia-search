@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.9.1
+
+- Fix: invalid search options were accepted. `--window -1` ran with empty windows (numpy
+  warnings, then a misleading "zero scatter" error, exit 3), `--top 0` wrote and hashed a
+  result with no peaks, and `nan`/`inf` values passed through. The config is now checked
+  before any file is read or MAST is contacted: bad values exit 2 with a clear message.
+- `--workers` below 1 is rejected.
+
 ## v0.9.0
 
 - Dockerfile: `python:3.12.13-slim-trixie` and `uv` 0.12.22 pinned by digest, locked deps,
