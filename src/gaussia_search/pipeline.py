@@ -17,7 +17,7 @@ import numpy as np
 
 from . import __version__
 from .canonical import seal
-from .detrend import sliding_median
+from .detrend import BIWEIGHT_C, sliding_biweight, sliding_median
 from .lightcurve import InputError, LightCurve
 
 SCHEMA = "gaussia-search/result/v1"
@@ -32,7 +32,7 @@ DEFAULT_DURATIONS = (0.04, 0.06, 0.08, 0.10, 0.125, 0.15, 0.20, 0.25)
 @dataclass(frozen=True)
 class Config:
     quality_mask: str = "nonzero"  # drop every cadence whose QUALITY flag is not 0
-    detrend: str = "sliding_median"
+    detrend: str = "sliding_median"  # or "biweight"
     detrend_window_days: float = 1.0
     clip_upper_sigma: float = 4.0  # drop upward outliers (flares, cosmic rays) only
     period_min_days: float = 0.5
@@ -51,6 +51,8 @@ class Config:
     def to_dict(self) -> dict:
         d = asdict(self)
         d["durations_days"] = [float(x) for x in self.durations_days]
+        if self.detrend == "biweight":
+            d["biweight_c"] = BIWEIGHT_C
         return d
 
 
@@ -92,7 +94,12 @@ def prepare(lc: LightCurve, cfg: Config) -> tuple[np.ndarray, np.ndarray, dict]:
     if not med > 0:
         raise InputError(f"{lc.source['name']}: median flux is not positive")
     f = f / med
-    trend = sliding_median(t, f, cfg.detrend_window_days)
+    if cfg.detrend == "sliding_median":
+        trend = sliding_median(t, f, cfg.detrend_window_days)
+    elif cfg.detrend == "biweight":
+        trend = sliding_biweight(t, f, cfg.detrend_window_days, BIWEIGHT_C)
+    else:
+        raise SearchError(f"unknown detrend method {cfg.detrend!r}")
     r = f / trend
     sig = robust_sigma(r)
     keep = r <= 1.0 + cfg.clip_upper_sigma * sig if sig > 0 else np.ones(r.size, dtype=bool)

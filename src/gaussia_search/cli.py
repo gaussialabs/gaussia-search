@@ -43,6 +43,12 @@ def _add_search_options(p: argparse.ArgumentParser) -> None:
         help=f"detrend window in days (default {d.detrend_window_days})",
     )
     p.add_argument(
+        "--detrend",
+        choices=["sliding_median", "biweight"],
+        default=d.detrend,
+        help=f"detrend filter (default {d.detrend})",
+    )
+    p.add_argument(
         "--workers",
         type=int,
         default=default_workers(),
@@ -56,6 +62,7 @@ def _config(a: argparse.Namespace) -> Config:
         period_min_days=a.period_min,
         period_max_days=a.period_max,
         detrend_window_days=a.window,
+        detrend=a.detrend,
     )
 
 
