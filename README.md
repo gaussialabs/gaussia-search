@@ -8,11 +8,13 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.2.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.3.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
 
+- `gaussia-search tic <TIC> --sectors 61-65` fetches the star's SPOC 2-minute light
+  curves straight from MAST's public HTTP API (no account, no token) and searches them.
 - Reads local TESS SPOC light curves (FITS, `PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
 - Quality mask → normalize → sliding-median detrend → upward outlier clip, per file.
 - Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
@@ -25,7 +27,7 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
 
 ## What it does not do (yet)
 
-- No download from MAST: you pass a file.
+- Downloads go to a temporary folder and are deleted after the run (no cache yet).
 - No vetting tests (odd/even depths, secondary eclipse), no catalog cross-match, no AI
   filter, no review, no on-chain seal, no payouts.
 - No GPU code. BLS runs on the CPU through astropy.
@@ -58,6 +60,7 @@ them because it always returns `top_n` peaks. The full JSON is
 
 ```sh
 uv run pytest -q
+uv run pytest -q --run-network   # also the tests that call MAST
 ```
 
 Offline: injected transits are recovered, two planets in one light curve are both found,

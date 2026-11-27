@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0
+
+- `gaussia-search tic <TIC> [--sectors 61-65]`: lists the star's SPOC 2-minute light curves
+  through MAST's public API, downloads them (no token) and runs the search. Multi-sector DV
+  products and 20-second files are skipped; a requested sector that MAST lacks is an error.
+- The FITS header TICID is checked against the requested TIC.
+- `target` in the result records the TIC, the requested sectors and the product type.
+- Network tests (`--run-network`): MAST lists L 98-59's sectors, and sectors 61-62 recover
+  L 98-59 c (3.6907 d) within 0.1%.
+
 ## v0.2.0
 
 - Multi-sector stitching: `gaussia-search file a.fits b.fits ...` cleans each file on its own

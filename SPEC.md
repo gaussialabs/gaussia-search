@@ -45,7 +45,7 @@ timestamps, absolute paths, host names or other machine-specific values.
 |---|---|
 | `schema` | `gaussia-search/result/v1` |
 | `tool` | `gaussia_search`, `python`, `numpy`, `astropy` versions (all hashed: a different version is a different result) |
-| `target` | `null` for local files |
+| `target` | `null` for local files; for `tic`: `{"tic", "sectors_requested" (list or null = all), "product"}` |
 | `inputs` | one entry per file, sorted by `sha256` then `name`: `kind` (`spoc_fits` or `csv`), `name` (base name only), `sha256`, `bytes`, `tic`, `sector` (from the FITS header, else `null`), `n_input`, `n_after_quality`, `n_used` |
 | `config` | every pipeline parameter below |
 | `data` | `n_segments`, `n_points`, `time_start`, `time_end`, `baseline_days`, `noise_ppm`, `sectors` (sorted, from FITS headers) |
@@ -57,6 +57,12 @@ timestamps, absolute paths, host names or other machine-specific values.
 
 Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 
+0. **Fetch** (`tic` only). List the TIC's observations with MAST `Mast.Caom.Filtered`
+   (`obs_collection=TESS`, `dataproduct_type=timeseries`, `provenance_name=SPOC`), keep
+   single-sector 2-minute products (`obs_id` matching `tess<13 digits>-sNNNN-<TIC 16 digits>-NNNN-s`),
+   one per sector (highest `obs_id` if several), download `<obs_id>_lc.fits` from
+   `https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/...`, and check
+   the header `TICID`.
 1. **Read.** SPOC FITS: `TIME`, `PDCSAP_FLUX`, `QUALITY` from HDU 1. CSV: header row
    with `time`, `flux`, optional `quality`; empty or non-numeric cells become NaN.
 2. **Quality mask** [`nonzero`]: drop cadences with `QUALITY != 0` or non-finite
