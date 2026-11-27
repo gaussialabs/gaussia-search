@@ -110,10 +110,11 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 | `depth`, `depth_err`, `depth_ppm` | BLS depth (relative flux, positive = dip), its error, depth × 10⁶ |
 | `snr` | `depth / depth_err` |
 | `power` | BLS log-likelihood improvement |
+| `sde` | signal detection efficiency of this search pass: `(max(power) − mean(power)) / std(power)` over the whole period grid, population std, sums with `math.fsum` |
 | `n_transits` | transits in the searched data that contain at least one point |
 | `n_in_transit` | points inside those transits |
-| `vetting` | from astropy `BoxLeastSquares.compute_stats` at the peak: `depth_odd`, `depth_odd_err`, `depth_even`, `depth_even_err` (depth of odd and even numbered transits), `odd_even_sigma` = `|odd − even| / sqrt(err_odd² + err_even²)`, `secondary_depth`, `secondary_depth_err` (box depth at phase 0.5, same duration), `secondary_sigma` = depth / err |
-| `flags` | `odd_even_mismatch` if `odd_even_sigma > vet_sigma` [`3`]; `secondary_eclipse` if `secondary_sigma > vet_sigma`. Empty list if neither. |
+| `vetting` | from astropy `BoxLeastSquares.compute_stats` at the peak: `depth_odd`, `depth_odd_err`, `depth_even`, `depth_even_err` (depth of odd and even numbered transits), `odd_even_sigma` = `|odd − even| / sqrt(err_odd² + err_even²)`, `secondary_depth`, `secondary_depth_err` (box depth at phase 0.5, same duration), `secondary_sigma` = depth / err, `max_transit_fraction` = largest per-transit log-likelihood / sum of the positive ones (how much of the signal one event carries) |
+| `flags` | `odd_even_mismatch` if `odd_even_sigma > vet_sigma` [`3`]; `secondary_eclipse` if `secondary_sigma > vet_sigma`; `single_transit` if `n_transits < 2` or `max_transit_fraction > single_event_fraction` [`0.8`]. Empty list if none. |
 
 ## 6. What can break byte equality
 

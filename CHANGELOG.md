@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.8.0
+
+- `sde` per peak: signal detection efficiency of the periodogram, (max − mean) / std, summed
+  with `math.fsum` so it does not depend on numpy's SIMD path.
+- `vetting.max_transit_fraction`: share of the signal carried by the strongest single transit.
+- `single_transit` flag when fewer than 2 transits have data or one event carries more than
+  80% of the signal.
+- Tests: a lone 0.6% dip is flagged, a periodic transit is not; SDE is 14.3 for an injected
+  transit vs 3.8 for pure noise on the same synthetic light curve.
+
 ## v0.7.0
 
 - `--detrend biweight`: sliding Tukey biweight location (c = 5, at most 10 iterations) over

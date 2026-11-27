@@ -8,7 +8,7 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.7.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.8.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
@@ -29,10 +29,12 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
   bit-identical output to a single thread: 5 sectors of L 98-59 (87k points, 36,703
   periods, 3 peaks) take 9 s with 20 threads vs 43 s with one on the dev machine.
 - Iterative peaks: finds the best signal, masks its transits, searches again (top 3).
-- Reports period, t0, duration, depth, SNR, power and transit count per peak.
+- Reports period, t0, duration, depth, SNR, power, SDE and transit count per peak.
 - Vetting numbers per peak: odd vs even transit depth and a secondary eclipse check at
   phase 0.5, with `odd_even_mismatch` / `secondary_eclipse` flags above 3σ. These are
   the standard eclipsing-binary tests; they flag, they do not decide.
+- `single_transit` flag when only one transit has data or one event carries more than
+  80% of the signal (a lone dip or a systematic folded with noise).
 - Canonical JSON with a `result_hash` (sha256), input file hashes and tool versions.
 - `gaussia-search hash` recomputes and checks the hash of any result file.
 

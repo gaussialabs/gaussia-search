@@ -23,6 +23,7 @@
     "period_min_days": 5.0000000e-01,
     "period_oversample": 3.0000000e+00,
     "quality_mask": "nonzero",
+    "single_event_fraction": 8.0000000e-01,
     "top_n": 3,
     "vet_sigma": 3.0000000e+00
   },
@@ -66,6 +67,7 @@
       "period_days": 2.8013958e+00,
       "power": 1.9739127e+02,
       "rank": 1,
+      "sde": 1.0785056e+01,
       "snr": 1.9433165e+01,
       "t0": 8.9400000e-01,
       "vetting": {
@@ -73,6 +75,7 @@
         "depth_even_err": 9.5556736e-05,
         "depth_odd": 1.4547540e-03,
         "depth_odd_err": 1.1100059e-04,
+        "max_transit_fraction": 2.3222571e-01,
         "odd_even_sigma": 3.8242905e-01,
         "secondary_depth": 6.9908867e-05,
         "secondary_depth_err": 7.3274586e-05,
@@ -90,6 +93,7 @@
       "period_days": 2.6843438e+00,
       "power": 1.2647712e+01,
       "rank": 2,
+      "sde": 4.8344944e+00,
       "snr": 4.9650036e+00,
       "t0": 9.6561605e-03,
       "vetting": {
@@ -97,6 +101,7 @@
         "depth_even_err": 1.4699069e-04,
         "depth_odd": 4.9287577e-04,
         "depth_odd_err": 1.3433856e-04,
+        "max_transit_fraction": 3.0221656e-01,
         "odd_even_sigma": 9.7448893e-02,
         "secondary_depth": 1.3007491e-05,
         "secondary_depth_err": 1.2601799e-04,
@@ -114,6 +119,7 @@
       "period_days": 1.0801720e+00,
       "power": 1.1475249e+01,
       "rank": 3,
+      "sde": 4.2835443e+00,
       "snr": 4.7055623e+00,
       "t0": 4.0838900e-01,
       "vetting": {
@@ -121,6 +127,7 @@
         "depth_even_err": 1.1667706e-04,
         "depth_odd": 3.4188865e-04,
         "depth_odd_err": 1.2760524e-04,
+        "max_transit_fraction": 2.0601074e-01,
         "odd_even_sigma": 7.0915703e-01,
         "secondary_depth": 2.3250906e-05,
         "secondary_depth_err": 8.7407031e-05,
@@ -128,12 +135,12 @@
       }
     }
   ],
-  "result_hash": "sha256:758b7a9021c1519224331dd0e951d95d9d4ce3eb836a303c820dd6f1d5659e2b",
+  "result_hash": "sha256:659626d3de6767452f87df9adfaa06de2aefd5e59e9de1ed0cd44380e5937e43",
   "schema": "gaussia-search/result/v1",
   "target": null,
   "tool": {
     "astropy": "8.0.2",
-    "gaussia_search": "0.7.0",
+    "gaussia_search": "0.8.0",
     "numpy": "2.5.4",
     "python": "3.12.13"
   }
