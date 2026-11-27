@@ -101,9 +101,16 @@ def _emit(doc: dict, out: str | None, progress: Progress) -> None:
         print(_summary(doc), file=progress.stream)
 
 
+def _check_workers(a: argparse.Namespace) -> None:
+    if a.workers < 1:
+        raise InputError("--workers must be at least 1")
+
+
 def cmd_file(a: argparse.Namespace) -> int:
+    _check_workers(a)
+    cfg = _config(a)
     lcs = [read_any(p) for p in a.paths]
-    _emit(run(lcs, _config(a), workers=a.workers, progress=a.progress), a.json, a.progress)
+    _emit(run(lcs, cfg, workers=a.workers, progress=a.progress), a.json, a.progress)
     return EXIT_OK
 
 
@@ -156,6 +163,8 @@ def fetch_tic(
 
 
 def cmd_tic(a: argparse.Namespace) -> int:
+    _check_workers(a)
+    cfg = _config(a)
     if a.tic <= 0:
         raise InputError("TIC ID must be a positive integer")
     sectors = parse_sectors(a.sectors) if a.sectors else None
@@ -175,7 +184,7 @@ def cmd_tic(a: argparse.Namespace) -> int:
         "sectors_requested": sectors,
         "product": "TESS SPOC 2-min PDCSAP_FLUX",
     }
-    doc = run(lcs, _config(a), target=target, workers=a.workers, progress=a.progress)
+    doc = run(lcs, cfg, target=target, workers=a.workers, progress=a.progress)
     _emit(doc, a.json, a.progress)
     return EXIT_OK
 

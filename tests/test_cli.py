@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 from gaussia_search.cli import main
 
 VEC = os.path.join(os.path.dirname(__file__), "vectors")
@@ -40,3 +42,32 @@ def test_bad_csv_is_usage_error(tmp_path):
     p = tmp_path / "x.csv"
     p.write_text("a,b\n1,2\n")
     assert main(["file", str(p)]) == 2
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ["--window", "-1"],
+        ["--window", "nan"],
+        ["--top", "0"],
+        ["--workers", "0"],
+        ["--period-min", "0"],
+        ["--period-min", "5", "--period-max", "2"],
+        ["--period-max", "inf"],
+    ],
+)
+def test_invalid_options_exit_2_before_any_work(bad, capsys):
+    assert main(["file", CSV, *bad]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""  # no result was written
+    assert "error:" in captured.err
+
+
+def test_invalid_options_rejected_before_network(monkeypatch):
+    from gaussia_search import cli
+
+    def boom(*a, **k):
+        raise AssertionError("must not fetch with a bad config")
+
+    monkeypatch.setattr(cli, "list_products", boom)
+    assert main(["tic", "307210830", "--top", "0", "--no-cache"]) == 2

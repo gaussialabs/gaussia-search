@@ -50,6 +50,34 @@ class Config:
     vet_sigma: float = 3.0
     single_event_fraction: float = 0.8
 
+    def __post_init__(self) -> None:
+        def finite_pos(name: str) -> None:
+            v = getattr(self, name)
+            if not (isinstance(v, (int, float)) and math.isfinite(v) and v > 0):
+                raise InputError(f"{name} must be a finite number > 0, got {v!r}")
+
+        for name in (
+            "detrend_window_days",
+            "clip_upper_sigma",
+            "period_min_days",
+            "period_max_days",
+            "period_oversample",
+            "mask_width_factor",
+            "vet_sigma",
+        ):
+            finite_pos(name)
+        if self.period_max_days <= self.period_min_days:
+            raise InputError("period_max_days must be larger than period_min_days")
+        if not self.durations_days or not all(
+            math.isfinite(d) and d > 0 for d in self.durations_days
+        ):
+            raise InputError("durations_days must be a non-empty list of numbers > 0")
+        for name in ("top_n", "bls_bin_oversample", "max_periods", "min_points"):
+            if int(getattr(self, name)) < 1:
+                raise InputError(f"{name} must be at least 1")
+        if not 0 < self.single_event_fraction <= 1:
+            raise InputError("single_event_fraction must be in (0, 1]")
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["durations_days"] = [float(x) for x in self.durations_days]
