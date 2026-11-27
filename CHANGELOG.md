@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.2
+
+- Real example: `examples/l98-59-s61-65.json`, the result for TIC 307210830 (L 98-59)
+  sectors 61-65. The three peaks are L 98-59 c, b and d at 3.6904983, 2.2530072 and
+  7.4507475 d vs catalog 3.6906764, 2.2531140 and 7.4507290 d (NASA Exoplanet Archive).
+- Network test re-downloads those sectors and asserts all three periods within 2e-4; the
+  network tests now always download (`--no-cache`) instead of passing on a warm cache.
+- README rewritten: real run with catalog comparison, map of whitepaper steps to what is
+  built and what is planned, why plain astropy instead of lightkurve, honest limits.
+- SPEC.md: full config field list, validation rules, and which run options are not hashed.
+
 ## v0.9.1
 
 - Fix: invalid search options were accepted. `--window -1` ran with empty windows (numpy

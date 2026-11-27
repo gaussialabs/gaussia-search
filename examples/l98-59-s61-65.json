@@ -1,0 +1,207 @@
+{
+  "config": {
+    "bls_bin_oversample": 10,
+    "bls_method": "fast",
+    "bls_objective": "likelihood",
+    "clip_upper_sigma": 4.0000000e+00,
+    "detrend": "sliding_median",
+    "detrend_window_days": 1.0000000e+00,
+    "durations_days": [
+      4.0000000e-02,
+      6.0000000e-02,
+      8.0000000e-02,
+      1.0000000e-01,
+      1.2500000e-01,
+      1.5000000e-01,
+      2.0000000e-01,
+      2.5000000e-01
+    ],
+    "mask_width_factor": 2.0000000e+00,
+    "max_periods": 2000000,
+    "min_points": 500,
+    "period_max_days": 2.0000000e+01,
+    "period_min_days": 5.0000000e-01,
+    "period_oversample": 3.0000000e+00,
+    "quality_mask": "nonzero",
+    "single_event_fraction": 8.0000000e-01,
+    "top_n": 3,
+    "vet_sigma": 3.0000000e+00
+  },
+  "data": {
+    "baseline_days": 1.3265905e+02,
+    "n_points": 86979,
+    "n_segments": 5,
+    "noise_ppm": 7.8796497e+02,
+    "sectors": [
+      61,
+      62,
+      63,
+      64,
+      65
+    ],
+    "time_end": 3.0966292e+03,
+    "time_start": 2.9639701e+03
+  },
+  "grid": {
+    "log_step": 1.0050828e-04,
+    "n_periods": 36703,
+    "period_max_days": 1.9999509e+01,
+    "period_min_days": 5.0000000e-01
+  },
+  "inputs": [
+    {
+      "bytes": 1860480,
+      "kind": "spoc_fits",
+      "n_after_quality": 15221,
+      "n_input": 18312,
+      "n_used": 15218,
+      "name": "tess2023018032328-s0061-0000000307210830-0250-s_lc.fits",
+      "sector": 61,
+      "sha256": "01e9cf3673bfc7bf714c97deffa83d04a0d47fd9bd3d3337c9d1e9206aa5b0f0",
+      "tic": 307210830
+    },
+    {
+      "bytes": 1941120,
+      "kind": "spoc_fits",
+      "n_after_quality": 18358,
+      "n_input": 19107,
+      "n_used": 18347,
+      "name": "tess2023069172124-s0063-0000000307210830-0255-s_lc.fits",
+      "sector": 63,
+      "sha256": "1abb7aafcb12a726dc02f012bbe90549ca4f5c8f0d7c25d7870782c36b0a9d14",
+      "tic": 307210830
+    },
+    {
+      "bytes": 1969920,
+      "kind": "spoc_fits",
+      "n_after_quality": 18853,
+      "n_input": 19385,
+      "n_used": 18845,
+      "name": "tess2023096110322-s0064-0000000307210830-0257-s_lc.fits",
+      "sector": 64,
+      "sha256": "58760892da1a9777df0320ddc5ead200d859e666f9ad2960637b3cf26fdf5dbf",
+      "tic": 307210830
+    },
+    {
+      "bytes": 2039040,
+      "kind": "spoc_fits",
+      "n_after_quality": 18833,
+      "n_input": 20085,
+      "n_used": 18829,
+      "name": "tess2023124020739-s0065-0000000307210830-0259-s_lc.fits",
+      "sector": 65,
+      "sha256": "9f8d24b4d1a4f15c4f7b18891739cfb0ec2f374beba4c30d902215e470837d99",
+      "tic": 307210830
+    },
+    {
+      "bytes": 1880640,
+      "kind": "spoc_fits",
+      "n_after_quality": 15741,
+      "n_input": 18517,
+      "n_used": 15740,
+      "name": "tess2023043185947-s0062-0000000307210830-0254-s_lc.fits",
+      "sector": 62,
+      "sha256": "fd9268c3b15bb79c525df8a3e287acb3eb083651251fa89bc802e3efadbb5f8c",
+      "tic": 307210830
+    }
+  ],
+  "peaks": [
+    {
+      "depth": 1.6871809e-03,
+      "depth_err": 2.6116926e-05,
+      "depth_ppm": 1.6871809e+03,
+      "duration_days": 4.0000000e-02,
+      "flags": [],
+      "n_in_transit": 920,
+      "n_transits": 32,
+      "period_days": 3.6904983e+00,
+      "power": 2.1089550e+03,
+      "rank": 1,
+      "sde": 4.0973976e+01,
+      "snr": 6.4601052e+01,
+      "t0": 2.9653421e+03,
+      "vetting": {
+        "depth_even": 1.6924911e-03,
+        "depth_even_err": 3.8093859e-05,
+        "depth_odd": 1.6825209e-03,
+        "depth_odd_err": 3.5697824e-05,
+        "max_transit_fraction": 6.8332961e-02,
+        "odd_even_sigma": 1.9097666e-01,
+        "secondary_depth": -2.4417304e-05,
+        "secondary_depth_err": 2.5469802e-05,
+        "secondary_sigma": -9.5867665e-01
+      }
+    },
+    {
+      "depth": 5.8272675e-04,
+      "depth_err": 2.0084896e-05,
+      "depth_ppm": 5.8272675e+02,
+      "duration_days": 4.0000000e-02,
+      "flags": [],
+      "n_in_transit": 1568,
+      "n_transits": 56,
+      "period_days": 2.2530072e+00,
+      "power": 4.2877766e+02,
+      "rank": 2,
+      "sde": 3.0842341e+01,
+      "snr": 2.9013182e+01,
+      "t0": 2.9658861e+03,
+      "vetting": {
+        "depth_even": 5.2556878e-04,
+        "depth_even_err": 2.8939476e-05,
+        "depth_odd": 6.3486596e-04,
+        "depth_odd_err": 2.7651573e-05,
+        "max_transit_fraction": 4.6690442e-02,
+        "odd_even_sigma": 2.7306356e+00,
+        "secondary_depth": 2.4219577e-05,
+        "secondary_depth_err": 2.0584177e-05,
+        "secondary_sigma": 1.1766114e+00
+      }
+    },
+    {
+      "depth": 8.8291154e-04,
+      "depth_err": 3.6842516e-05,
+      "depth_ppm": 8.8291154e+02,
+      "duration_days": 4.0000000e-02,
+      "flags": [],
+      "n_in_transit": 460,
+      "n_transits": 16,
+      "period_days": 7.4507475e+00,
+      "power": 2.8876756e+02,
+      "rank": 3,
+      "sde": 2.7795669e+01,
+      "snr": 2.3964475e+01,
+      "t0": 2.9646501e+03,
+      "vetting": {
+        "depth_even": 8.6719054e-04,
+        "depth_even_err": 5.2143240e-05,
+        "depth_odd": 8.9849642e-04,
+        "depth_odd_err": 5.1917656e-05,
+        "max_transit_fraction": 1.2028827e-01,
+        "odd_even_sigma": 4.2545371e-01,
+        "secondary_depth": -8.0587345e-06,
+        "secondary_depth_err": 3.9155794e-05,
+        "secondary_sigma": -2.0581206e-01
+      }
+    }
+  ],
+  "result_hash": "sha256:905cb9806da91f68403c2c0bae716033a85928013836826980bfee3c08acc384",
+  "schema": "gaussia-search/result/v1",
+  "target": {
+    "product": "TESS SPOC 2-min PDCSAP_FLUX",
+    "sectors_requested": [
+      61,
+      62,
+      63,
+      64,
+      65
+    ],
+    "tic": 307210830
+  },
+  "tool": {
+    "astropy": "8.0.2",
+    "gaussia_search": "0.9.2",
+    "numpy": "2.5.4",
+    "python": "3.12.13"
+  }
+}
