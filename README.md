@@ -8,13 +8,16 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.3.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.4.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
 
 - `gaussia-search tic <TIC> --sectors 61-65` fetches the star's SPOC 2-minute light
   curves straight from MAST's public HTTP API (no account, no token) and searches them.
+- Downloads are cached in `~/.cache/gaussia-search/mast/` (or `$GAUSSIA_SEARCH_CACHE`,
+  or `--cache-dir`) under their MAST file names. With `--sectors` and a full cache, no
+  network call is made; `--offline` guarantees it, `--no-cache` keeps nothing.
 - Reads local TESS SPOC light curves (FITS, `PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
 - Quality mask → normalize → sliding-median detrend → upward outlier clip, per file.
 - Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
@@ -27,7 +30,6 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
 
 ## What it does not do (yet)
 
-- Downloads go to a temporary folder and are deleted after the run (no cache yet).
 - No vetting tests (odd/even depths, secondary eclipse), no catalog cross-match, no AI
   filter, no review, no on-chain seal, no payouts.
 - No GPU code. BLS runs on the CPU through astropy.
@@ -73,6 +75,10 @@ committed golden vector, and canonical JSON matches `tests/vectors/canonical.jso
   for a 3-hour transit (the median follows part of the dip).
 - Byte equality is tested on x86-64 Linux with the versions in `uv.lock`. Other
   platforms are untested.
+
+- A full cache hit skips the MAST query, so a cached file stays in use even if MAST
+  later reprocesses that sector. The input `sha256` in the result shows exactly which
+  file was searched; delete the cached file to fetch the new one.
 
 ## License
 

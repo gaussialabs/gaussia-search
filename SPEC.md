@@ -62,7 +62,9 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
    single-sector 2-minute products (`obs_id` matching `tess<13 digits>-sNNNN-<TIC 16 digits>-NNNN-s`),
    one per sector (highest `obs_id` if several), download `<obs_id>_lc.fits` from
    `https://mast.stsci.edu/api/v0.1/Download/file?uri=mast:TESS/product/...`, and check
-   the header `TICID`.
+   the header `TICID`. Files are cached under their MAST names (see README); the cache
+   location is never part of the result. If `--sectors` is given and every sector is
+   already cached, MAST is not contacted and the cached file is used.
 1. **Read.** SPOC FITS: `TIME`, `PDCSAP_FLUX`, `QUALITY` from HDU 1. CSV: header row
    with `time`, `flux`, optional `quality`; empty or non-numeric cells become NaN.
 2. **Quality mask** [`nonzero`]: drop cadences with `QUALITY != 0` or non-finite

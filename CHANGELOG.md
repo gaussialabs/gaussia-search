@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0
+
+- Download cache for `tic`: files are kept under their MAST names in
+  `~/.cache/gaussia-search/mast/` (`$GAUSSIA_SEARCH_CACHE`, `$XDG_CACHE_HOME` or `--cache-dir`).
+  Writes are atomic (`.part` then rename).
+- With `--sectors` and every sector cached, MAST is not contacted at all. With a partial
+  cache only the missing files are downloaded.
+- `--offline` (cached files only, error if one is missing) and `--no-cache` (temp dir).
+- Tests: cache hit makes no network call and gives the same hash twice, partial cache
+  downloads only what is missing, `--offline` with a missing sector exits 3.
+
 ## v0.3.0
 
 - `gaussia-search tic <TIC> [--sectors 61-65]`: lists the star's SPOC 2-minute light curves
