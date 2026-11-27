@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 
-from . import __version__
+from . import __version__, cache
 from .canonical import HASH_FIELD, pretty_json, result_hash
 from .lightcurve import InputError, read_any, read_spoc_fits
 from .mast import FetchError, download, list_products, parse_sectors
@@ -84,8 +85,26 @@ def cmd_file(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def fetch_tic(tic: int, sectors: list[int] | None, dest_dir: str) -> list[str]:
-    """Download the SPOC 2-min light curves of ``tic`` for ``sectors`` (all if None)."""
+def fetch_tic(
+    tic: int, sectors: list[int] | None, cache_root: str, offline: bool = False
+) -> list[str]:
+    """Return local paths of the SPOC 2-min light curves of ``tic`` (all sectors if None).
+
+    When sectors are given and all of them are already cached, MAST is not contacted.
+    Otherwise the product list is fetched and only missing files are downloaded.
+    """
+    dest = cache.mast_dir(cache_root)
+    if sectors is not None:
+        hits = {s: cache.cached_sector(cache_root, tic, s) for s in sectors}
+        if all(hits.values()):
+            for s in sectors:
+                print(f"sector {s}: cached {hits[s]}", file=sys.stderr)
+            return [os.path.join(dest, f"{hits[s]}_lc.fits") for s in sectors]
+        if offline:
+            missing = [s for s, h in hits.items() if not h]
+            raise FetchError(f"--offline: sector(s) {missing} of TIC {tic} are not cached")
+    elif offline:
+        raise FetchError("--offline needs --sectors (the sector list comes from MAST)")
     available = list_products(tic)
     if not available:
         raise FetchError(f"MAST lists no SPOC 2-minute light curves for TIC {tic}")
@@ -99,8 +118,13 @@ def fetch_tic(tic: int, sectors: list[int] | None, dest_dir: str) -> list[str]:
         )
     paths = []
     for s in sectors:
-        print(f"fetching sector {s}: {available[s]}", file=sys.stderr)
-        paths.append(download(available[s], dest_dir))
+        hit = cache.cached_path(cache_root, available[s])
+        if hit:
+            print(f"sector {s}: cached {available[s]}", file=sys.stderr)
+            paths.append(hit)
+        else:
+            print(f"sector {s}: downloading {available[s]}", file=sys.stderr)
+            paths.append(download(available[s], dest))
     return paths
 
 
@@ -108,8 +132,13 @@ def cmd_tic(a: argparse.Namespace) -> int:
     if a.tic <= 0:
         raise InputError("TIC ID must be a positive integer")
     sectors = parse_sectors(a.sectors) if a.sectors else None
-    with tempfile.TemporaryDirectory(prefix="gaussia-search-") as tmp:
-        paths = fetch_tic(a.tic, sectors, tmp)
+    if a.no_cache:
+        with tempfile.TemporaryDirectory(prefix="gaussia-search-") as tmp:
+            paths = fetch_tic(a.tic, sectors, tmp)
+            lcs = [read_spoc_fits(p) for p in paths]
+    else:
+        root = a.cache_dir or cache.default_dir()
+        paths = fetch_tic(a.tic, sectors, root, offline=a.offline)
         lcs = [read_spoc_fits(p) for p in paths]
     for lc in lcs:
         if lc.source["tic"] != a.tic:
@@ -166,6 +195,11 @@ def build_parser() -> argparse.ArgumentParser:
     pt.add_argument(
         "--sectors", help="sectors to use, e.g. 61-65 or 2,5,8 (default: all available)"
     )
+    pt.add_argument("--cache-dir", help="download cache (default: ~/.cache/gaussia-search)")
+    pt.add_argument(
+        "--offline", action="store_true", help="use cached files only, never contact MAST"
+    )
+    pt.add_argument("--no-cache", action="store_true", help="download to a temp dir, keep nothing")
     _add_search_options(pt)
     pt.set_defaults(func=cmd_tic)
 

@@ -60,3 +60,75 @@ def test_real_search_finds_l98_59_c(tmp_path):
     assert doc["data"]["sectors"] == [61, 62]
     # L 98-59 c, P = 3.6906764 d (NASA Exoplanet Archive, Cadieux et al. 2025)
     assert doc["peaks"][0]["period_days"] == pytest.approx(3.6906764, rel=1e-3)
+
+
+def _fake_fits(path, tic, sector):
+    """Write a tiny but valid SPOC-like light curve with a transit."""
+    import numpy as np
+    from astropy.io import fits
+
+    from .synth import make_lc
+
+    lc = make_lc(seed=sector, days=20.0, cadence_min=10.0, start=20.0 * sector)
+    cols = [
+        fits.Column(name="TIME", format="D", array=lc.time),
+        fits.Column(name="PDCSAP_FLUX", format="E", array=lc.flux.astype(np.float32)),
+        fits.Column(name="QUALITY", format="J", array=lc.quality.astype(np.int32)),
+    ]
+    hdr = fits.Header()
+    hdr["TICID"] = tic
+    hdr["SECTOR"] = sector
+    fits.HDUList([fits.PrimaryHDU(header=hdr), fits.BinTableHDU.from_columns(cols)]).writeto(path)
+
+
+def test_cache_hit_skips_mast(monkeypatch, tmp_path):
+    from gaussia_search import cache
+
+    d = cache.mast_dir(str(tmp_path))
+    for s, oid in (
+        (61, "tess2023018032328-s0061-0000000307210830-0250-s"),
+        (62, "tess2023043185947-s0062-0000000307210830-0254-s"),
+    ):
+        _fake_fits(f"{d}/{oid}_lc.fits", L98, s)
+
+    def boom(*a, **k):
+        raise AssertionError("MAST must not be contacted on a full cache hit")
+
+    monkeypatch.setattr(cli, "list_products", boom)
+    monkeypatch.setattr(cli, "download", boom)
+    out = tmp_path / "r.json"
+    argv = ["tic", str(L98), "--sectors", "61-62", "--cache-dir", str(tmp_path), "--offline"]
+    assert cli.main([*argv, "--json", str(out)]) == 0
+    doc = json.loads(out.read_text())
+    assert doc["data"]["sectors"] == [61, 62]
+    assert doc["peaks"][0]["period_days"] == pytest.approx(3.3, rel=2e-3)
+    # Same cached files, same hash: the cache path is not part of the result.
+    out2 = tmp_path / "r2.json"
+    assert cli.main([*argv, "--json", str(out2)]) == 0
+    assert json.loads(out2.read_text())["result_hash"] == doc["result_hash"]
+
+
+def test_offline_with_missing_sector_fails(tmp_path):
+    argv = ["tic", str(L98), "--sectors", "61", "--cache-dir", str(tmp_path), "--offline"]
+    assert cli.main(argv) == 3
+
+
+def test_partial_cache_downloads_only_missing(monkeypatch, tmp_path):
+    from gaussia_search import cache
+
+    d = cache.mast_dir(str(tmp_path))
+    have = "tess2023018032328-s0061-0000000307210830-0250-s"
+    need = "tess2023043185947-s0062-0000000307210830-0254-s"
+    _fake_fits(f"{d}/{have}_lc.fits", L98, 61)
+    monkeypatch.setattr(cli, "list_products", lambda tic: {61: have, 62: need})
+    fetched = []
+
+    def fake_download(obs_id, dest):
+        fetched.append(obs_id)
+        _fake_fits(f"{dest}/{obs_id}_lc.fits", L98, 62)
+        return f"{dest}/{obs_id}_lc.fits"
+
+    monkeypatch.setattr(cli, "download", fake_download)
+    paths = cli.fetch_tic(L98, [61, 62], str(tmp_path))
+    assert fetched == [need]
+    assert len(paths) == 2
