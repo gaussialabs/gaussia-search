@@ -52,3 +52,10 @@ def test_golden_vector():
     doc = run([read_any(CSV)], Config())
     assert pretty_json(doc) == expected_text
     assert doc["result_hash"] == expected["result_hash"]
+
+
+@pytest.mark.parametrize("workers", [2, 3, 8])
+def test_threads_do_not_change_result(workers):
+    one = pretty_json(run([read_any(CSV)], Config(), workers=1))
+    many = pretty_json(run([read_any(CSV)], Config(), workers=workers))
+    assert one == many

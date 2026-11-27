@@ -12,7 +12,7 @@ from . import __version__, cache
 from .canonical import HASH_FIELD, pretty_json, result_hash
 from .lightcurve import InputError, read_any, read_spoc_fits
 from .mast import FetchError, download, list_products, parse_sectors
-from .pipeline import Config, SearchError, run
+from .pipeline import Config, SearchError, default_workers, run
 
 EXIT_OK = 0
 EXIT_MISMATCH = 1
@@ -41,6 +41,12 @@ def _add_search_options(p: argparse.ArgumentParser) -> None:
         type=float,
         default=d.detrend_window_days,
         help=f"detrend window in days (default {d.detrend_window_days})",
+    )
+    p.add_argument(
+        "--workers",
+        type=int,
+        default=default_workers(),
+        help="threads for the BLS period grid; does not change the result (default: CPUs, max 16)",
     )
 
 
@@ -81,7 +87,7 @@ def _emit(doc: dict, out: str | None) -> None:
 
 def cmd_file(a: argparse.Namespace) -> int:
     lcs = [read_any(p) for p in a.paths]
-    _emit(run(lcs, _config(a)), a.json)
+    _emit(run(lcs, _config(a), workers=a.workers), a.json)
     return EXIT_OK
 
 
@@ -148,7 +154,7 @@ def cmd_tic(a: argparse.Namespace) -> int:
         "sectors_requested": sectors,
         "product": "TESS SPOC 2-min PDCSAP_FLUX",
     }
-    _emit(run(lcs, _config(a), target=target), a.json)
+    _emit(run(lcs, _config(a), target=target, workers=a.workers), a.json)
     return EXIT_OK
 
 

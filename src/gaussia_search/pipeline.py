@@ -8,7 +8,9 @@ same pinned library versions give the same numbers.
 from __future__ import annotations
 
 import math
+import os
 import platform
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
 import numpy as np
@@ -135,7 +137,37 @@ def _sigma(depth: float, err: float) -> float:
     return depth / err if err > 0 and math.isfinite(err) else float("nan")
 
 
-def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict], dict]:
+def default_workers() -> int:
+    return max(1, min(os.cpu_count() or 1, 16))
+
+
+def bls_power(bls, periods: np.ndarray, durations: np.ndarray, cfg: Config, workers: int):
+    """BLS power over the period grid, split into contiguous chunks across threads.
+
+    astropy's BLS core releases the GIL, and each period is computed independently of
+    every other period, so the chunks merged back in grid order are bit-identical to a
+    single call over the full grid (tested). ``workers`` is not part of the result.
+    """
+    kw = {
+        "objective": cfg.bls_objective,
+        "method": cfg.bls_method,
+        "oversample": cfg.bls_bin_oversample,
+    }
+    if workers <= 1 or periods.size < 4 * workers:
+        r = bls.power(periods, durations, **kw)
+        return r.power, r.period, r.duration, r.transit_time, r.depth, r.depth_err
+    chunks = np.array_split(periods, workers * 4)
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        parts = list(ex.map(lambda p: bls.power(p, durations, **kw), chunks))
+    return tuple(
+        np.concatenate([getattr(r, k) for r in parts])
+        for k in ("power", "period", "duration", "transit_time", "depth", "depth_err")
+    )
+
+
+def search_arrays(
+    t: np.ndarray, y: np.ndarray, cfg: Config, workers: int = 1
+) -> tuple[list[dict], dict]:
     """Iterative BLS: find the best peak, mask its transits, search again, top_n times."""
     from astropy.timeseries import BoxLeastSquares
 
@@ -159,21 +191,17 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
             break
         dy = np.full(tt.size, sigma)
         bls = BoxLeastSquares(tt, yy, dy)
-        res = bls.power(
-            periods,
-            durations,
-            objective=cfg.bls_objective,
-            method=cfg.bls_method,
-            oversample=cfg.bls_bin_oversample,
+        power, r_period, r_duration, r_t0, r_depth, r_depth_err = bls_power(
+            bls, periods, durations, cfg, workers
         )
-        i = int(np.argmax(res.power))
-        period = float(res.period[i])
-        duration = float(res.duration[i])
-        t0 = float(res.transit_time[i])
+        i = int(np.argmax(power))
+        period = float(r_period[i])
+        duration = float(r_duration[i])
+        t0 = float(r_t0[i])
         stats = bls.compute_stats(period, duration, t0)
         # Report the first transit epoch at or after the start of the data.
         t0 = t0 + period * math.ceil((float(t[0]) - t0) / period)
-        depth, depth_err = float(res.depth[i]), float(res.depth_err[i])
+        depth, depth_err = float(r_depth[i]), float(r_depth_err[i])
         d_odd, e_odd = _pair(stats["depth_odd"])
         d_even, e_even = _pair(stats["depth_even"])
         d_sec, e_sec = _pair(stats["depth_phased"])
@@ -196,7 +224,7 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
                 "depth_err": depth_err,
                 "depth_ppm": depth * 1e6,
                 "snr": _sigma(depth, depth_err),
-                "power": float(res.power[i]),
+                "power": float(power[i]),
                 "n_transits": int(np.count_nonzero(counts > 0)),
                 "n_in_transit": int(counts.sum()),
                 "vetting": {
@@ -217,7 +245,7 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
     return peaks, {"grid": grid, "noise_ppm": sigma * 1e6}
 
 
-def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None) -> dict:
+def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None, workers: int = 1) -> dict:
     """Search one or more segments (e.g. TESS sectors) together.
 
     Each segment is masked, normalized, detrended and clipped on its own, so flux
@@ -242,7 +270,7 @@ def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None) -> dict:
     t, y = t[order], y[order]
     if t.size < cfg.min_points:
         raise SearchError(f"only {t.size} usable points (need {cfg.min_points})")
-    peaks, info = search_arrays(t, y, cfg)
+    peaks, info = search_arrays(t, y, cfg, workers=workers)
     sectors = sorted({s["sector"] for s in segs if s.get("sector") is not None})
     doc = {
         "schema": SCHEMA,
