@@ -47,3 +47,37 @@ def test_eclipsing_binary_with_secondary_flags_secondary():
     assert best["period_days"] == pytest.approx(4.4, rel=2e-3)
     assert "secondary_eclipse" in best["flags"]
     assert best["vetting"]["secondary_depth"] == pytest.approx(4e-3, rel=0.3)
+
+
+def test_single_deep_event_is_flagged():
+    """One 0.6% dip (a lone event or a systematic) in otherwise flat data."""
+    from .synth import box_dips
+
+    lc = make_lc(depth=0.0)
+    lc.flux = lc.flux - 1000.0 * box_dips(lc.time, 1000.0, 13.4, 0.12, 6e-3)
+    best = run([lc], Config())["peaks"][0]
+    assert "single_transit" in best["flags"]
+    assert best["vetting"]["max_transit_fraction"] > 0.8
+
+
+def test_periodic_transit_is_not_single():
+    best = run([make_lc(period=3.3, depth=2e-3)], Config())["peaks"][0]
+    assert "single_transit" not in best["flags"]
+    assert best["vetting"]["max_transit_fraction"] < 0.4
+
+
+def test_sde_separates_signal_from_noise():
+    sig = run([make_lc(period=3.3, depth=2e-3)], Config())["peaks"][0]["sde"]
+    noise = run([make_lc(depth=0.0)], Config())["peaks"][0]["sde"]
+    assert sig > 10
+    assert noise < sig / 2
+
+
+def test_sde_formula():
+    import numpy as np
+
+    from gaussia_search.pipeline import sde
+
+    p = np.array([1.0, 2.0, 3.0, 10.0])
+    mean, std = p.mean(), p.std()
+    assert sde(p) == pytest.approx((10.0 - mean) / std, rel=1e-12)

@@ -47,6 +47,7 @@ class Config:
     max_periods: int = 2_000_000
     min_points: int = 500
     vet_sigma: float = 3.0
+    single_event_fraction: float = 0.8
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -140,6 +141,19 @@ def _pair(v) -> tuple[float, float]:
     return float(v[0]), float(v[1])
 
 
+def sde(power: np.ndarray) -> float:
+    """Signal detection efficiency: (max - mean) / std of the periodogram.
+
+    Sums use ``math.fsum`` (exactly rounded), so the value does not depend on how
+    numpy vectorizes a reduction on a given CPU. std is the population std (ddof 0).
+    """
+    p = [float(x) for x in power]
+    n = len(p)
+    mean = math.fsum(p) / n
+    var = math.fsum((x - mean) ** 2 for x in p) / n
+    return (max(p) - mean) / math.sqrt(var) if var > 0 else float("nan")
+
+
 def _sigma(depth: float, err: float) -> float:
     return depth / err if err > 0 and math.isfinite(err) else float("nan")
 
@@ -221,6 +235,12 @@ def search_arrays(
         if math.isfinite(sec_sigma) and sec_sigma > cfg.vet_sigma:
             flags.append("secondary_eclipse")
         counts = np.asarray(stats["per_transit_count"])
+        ll = [float(x) for x in stats["per_transit_log_likelihood"]]
+        ll_pos = math.fsum(x for x in ll if x > 0)
+        max_frac = max(ll) / ll_pos if ll_pos > 0 else float("nan")
+        n_transits = int(np.count_nonzero(counts > 0))
+        if n_transits < 2 or (math.isfinite(max_frac) and max_frac > cfg.single_event_fraction):
+            flags.append("single_transit")
         peaks.append(
             {
                 "rank": rank,
@@ -232,7 +252,8 @@ def search_arrays(
                 "depth_ppm": depth * 1e6,
                 "snr": _sigma(depth, depth_err),
                 "power": float(power[i]),
-                "n_transits": int(np.count_nonzero(counts > 0)),
+                "sde": sde(power),
+                "n_transits": n_transits,
                 "n_in_transit": int(counts.sum()),
                 "vetting": {
                     "depth_odd": d_odd,
@@ -243,6 +264,7 @@ def search_arrays(
                     "secondary_depth": d_sec,
                     "secondary_depth_err": e_sec,
                     "secondary_sigma": sec_sigma,
+                    "max_transit_fraction": max_frac,
                 },
                 "flags": flags,
             }
