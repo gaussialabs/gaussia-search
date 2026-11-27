@@ -1,0 +1,102 @@
+{
+  "config": {
+    "bls_bin_oversample": 10,
+    "bls_method": "fast",
+    "bls_objective": "likelihood",
+    "clip_upper_sigma": 4.0000000e+00,
+    "detrend": "sliding_median",
+    "detrend_window_days": 1.0000000e+00,
+    "durations_days": [
+      4.0000000e-02,
+      6.0000000e-02,
+      8.0000000e-02,
+      1.0000000e-01,
+      1.2500000e-01,
+      1.5000000e-01,
+      2.0000000e-01,
+      2.5000000e-01
+    ],
+    "mask_width_factor": 2.0000000e+00,
+    "max_periods": 2000000,
+    "min_points": 500,
+    "period_max_days": 2.0000000e+01,
+    "period_min_days": 5.0000000e-01,
+    "period_oversample": 3.0000000e+00,
+    "quality_mask": "nonzero",
+    "top_n": 3
+  },
+  "data": {
+    "baseline_days": 1.9993056e+01,
+    "n_points": 2880,
+    "noise_ppm": 8.0043386e+02,
+    "time_end": 1.9993056e+01,
+    "time_start": 0.0000000e+00
+  },
+  "grid": {
+    "log_step": 6.6689821e-04,
+    "n_periods": 4492,
+    "period_max_days": 9.9930784e+00,
+    "period_min_days": 5.0000000e-01
+  },
+  "input": {
+    "bytes": 61938,
+    "kind": "csv",
+    "n_after_quality": 2880,
+    "n_input": 2880,
+    "n_used": 2880,
+    "name": "synthetic.csv",
+    "sector": null,
+    "sha256": "e3575f75ea9c7eea981adae7db14b60d02f106512fbc19ee05f42c32ba30110c",
+    "tic": null
+  },
+  "peaks": [
+    {
+      "depth": 1.4224906e-03,
+      "depth_err": 7.3199125e-05,
+      "depth_ppm": 1.4224906e+03,
+      "duration_days": 1.2400000e-01,
+      "n_in_transit": 125,
+      "n_transits": 7,
+      "period_days": 2.8013958e+00,
+      "power": 1.9739127e+02,
+      "rank": 1,
+      "snr": 1.9433165e+01,
+      "t0": 8.9400000e-01
+    },
+    {
+      "depth": 4.9182322e-04,
+      "depth_err": 9.9057979e-05,
+      "depth_ppm": 4.9182322e+02,
+      "duration_days": 6.0000000e-02,
+      "n_in_transit": 66,
+      "n_transits": 8,
+      "period_days": 2.6843438e+00,
+      "power": 1.2647712e+01,
+      "rank": 2,
+      "snr": 4.9650036e+00,
+      "t0": 9.6561605e-03
+    },
+    {
+      "depth": 4.0877109e-04,
+      "depth_err": 8.6869764e-05,
+      "depth_ppm": 4.0877109e+02,
+      "duration_days": 4.0000000e-02,
+      "n_in_transit": 88,
+      "n_transits": 16,
+      "period_days": 1.0801720e+00,
+      "power": 1.1475249e+01,
+      "rank": 3,
+      "snr": 4.7055623e+00,
+      "t0": 4.0838900e-01
+    }
+  ],
+  "result_hash": "sha256:83dd41667ad4b85deb8494b1f4f47379c4ea1af15c723d054298a0bcd42743e4",
+  "schema": "gaussia-search/result/v1",
+  "target": null,
+  "tool": {
+    "astropy": "8.0.2",
+    "gaussia_search": "0.1.0",
+    "numpy": "2.5.4",
+    "python": "3.12.13"
+  }
+}

@@ -1,0 +1,37 @@
+[
+  {
+    "input_python_repr": "{'b': 1, 'a': 2}",
+    "canonical": "{\"a\":2,\"b\":1}",
+    "sha256": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772"
+  },
+  {
+    "input_python_repr": "{'pi': 3.141592653589793, 'e': 2.718281828459045}",
+    "canonical": "{\"e\":2.7182818e+00,\"pi\":3.1415927e+00}",
+    "sha256": "0bbcf1c0ac9ba516957110bb3f68434cf59da14963de4c0aebf7ded1ae8473bd"
+  },
+  {
+    "input_python_repr": "[0.1, -0.0, 1e-09, 123456789.0, -2.5e-310]",
+    "canonical": "[1.0000000e-01,0.0000000e+00,1.0000000e-09,1.2345679e+08,-2.5000000e-310]",
+    "sha256": "d4b048b2776ee73323bca9f0a25d11c2695940e39bc7c5c24742e0a7a1af3203"
+  },
+  {
+    "input_python_repr": "{'nan': nan, 'inf': inf, 'ninf': -inf}",
+    "canonical": "{\"inf\":null,\"nan\":null,\"ninf\":null}",
+    "sha256": "8f5aa92a95f8662c9380b3c366e5c3f7155299c4958b2b0f3ea7b82e4af04e08"
+  },
+  {
+    "input_python_repr": "{'s': 'Gauss\u00eda \"quoted\" \\\\ \\n', 't': True, 'f': False, 'n': None}",
+    "canonical": "{\"f\":false,\"n\":null,\"s\":\"Gauss\\u00eda \\\"quoted\\\" \\\\ \\n\",\"t\":true}",
+    "sha256": "c6e13144a149526017dc5735891c74371e4972ef532d0d4e6e80233265fa4d30"
+  },
+  {
+    "input_python_repr": "{'nested': {'z': [1, 2, {'y': 0.5}], 'a': []}, 'empty': {}}",
+    "canonical": "{\"empty\":{},\"nested\":{\"a\":[],\"z\":[1,2,{\"y\":5.0000000e-01}]}}",
+    "sha256": "935c12dbeffbf23908d3562c6c6296883dd1345895e31bb974b80a0cb6e4558c"
+  },
+  {
+    "input_python_repr": "{'int_vs_float': [1, 1.0, 10, 10.0]}",
+    "canonical": "{\"int_vs_float\":[1,1.0000000e+00,10,1.0000000e+01]}",
+    "sha256": "b4024758de206fd220f3f492ef03385156e44f29c9b7c2b9c7d743802db19151"
+  }
+]
