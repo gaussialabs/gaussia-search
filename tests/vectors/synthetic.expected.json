@@ -28,7 +28,9 @@
   "data": {
     "baseline_days": 1.9993056e+01,
     "n_points": 2880,
+    "n_segments": 1,
     "noise_ppm": 8.0043386e+02,
+    "sectors": [],
     "time_end": 1.9993056e+01,
     "time_start": 0.0000000e+00
   },
@@ -38,17 +40,19 @@
     "period_max_days": 9.9930784e+00,
     "period_min_days": 5.0000000e-01
   },
-  "input": {
-    "bytes": 61938,
-    "kind": "csv",
-    "n_after_quality": 2880,
-    "n_input": 2880,
-    "n_used": 2880,
-    "name": "synthetic.csv",
-    "sector": null,
-    "sha256": "e3575f75ea9c7eea981adae7db14b60d02f106512fbc19ee05f42c32ba30110c",
-    "tic": null
-  },
+  "inputs": [
+    {
+      "bytes": 61938,
+      "kind": "csv",
+      "n_after_quality": 2880,
+      "n_input": 2880,
+      "n_used": 2880,
+      "name": "synthetic.csv",
+      "sector": null,
+      "sha256": "e3575f75ea9c7eea981adae7db14b60d02f106512fbc19ee05f42c32ba30110c",
+      "tic": null
+    }
+  ],
   "peaks": [
     {
       "depth": 1.4224906e-03,
@@ -90,12 +94,12 @@
       "t0": 4.0838900e-01
     }
   ],
-  "result_hash": "sha256:83dd41667ad4b85deb8494b1f4f47379c4ea1af15c723d054298a0bcd42743e4",
+  "result_hash": "sha256:5dde21af124f83eaba69a4849ebb08e740c092e3393a57f0a8576595b078db0d",
   "schema": "gaussia-search/result/v1",
   "target": null,
   "tool": {
     "astropy": "8.0.2",
-    "gaussia_search": "0.1.0",
+    "gaussia_search": "0.2.0",
     "numpy": "2.5.4",
     "python": "3.12.13"
   }

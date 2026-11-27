@@ -46,9 +46,9 @@ timestamps, absolute paths, host names or other machine-specific values.
 | `schema` | `gaussia-search/result/v1` |
 | `tool` | `gaussia_search`, `python`, `numpy`, `astropy` versions (all hashed: a different version is a different result) |
 | `target` | `null` for local files |
-| `input` | the file: `kind` (`spoc_fits` or `csv`), `name` (base name only), `sha256`, `bytes`, `tic`, `sector` (from the FITS header, else `null`), `n_input`, `n_after_quality`, `n_used` |
+| `inputs` | one entry per file, sorted by `sha256` then `name`: `kind` (`spoc_fits` or `csv`), `name` (base name only), `sha256`, `bytes`, `tic`, `sector` (from the FITS header, else `null`), `n_input`, `n_after_quality`, `n_used` |
 | `config` | every pipeline parameter below |
-| `data` | `n_points`, `time_start`, `time_end`, `baseline_days`, `noise_ppm` |
+| `data` | `n_segments`, `n_points`, `time_start`, `time_end`, `baseline_days`, `noise_ppm`, `sectors` (sorted, from FITS headers) |
 | `grid` | `n_periods`, `period_min_days`, `period_max_days`, `log_step` |
 | `peaks` | list, see section 5 |
 | `result_hash` | section 2 |
@@ -66,6 +66,10 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
    of all fluxes with `|t_j − t_i| ≤ window/2`; flux is divided by the trend.
 5. **Clip** [`4.0`]: σ = 1.4826 × MAD of the detrended flux; drop points above
    `1 + 4σ` (flares, cosmic rays). Dips are never clipped.
+5b. **Stitch.** Steps 2–5 run on each file (segment) separately. The cleaned segments are
+   concatenated and sorted by time, ties by flux, so the result does not depend on the
+   order files are given in. The same file (same `sha256`) given twice is an error.
+   The noise σ used below is recomputed over the merged series.
 6. **Period grid:** log-uniform, `P_k = P_min · exp(k · step)` with
    `step = min(durations) / (oversample · baseline)` [`oversample 3`], from `P_min` [`0.5` d]
    to `min(P_max [20 d], baseline/2)`, so a transit drifts by at most

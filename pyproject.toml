@@ -1,6 +1,6 @@
 [project]
 name = "gaussia-search"
-version = "0.1.0"
+version = "0.2.0"
 description = "Gaussia node search step: deterministic Box Least Squares transit search over public NASA TESS light curves."
 readme = "README.md"
 license = "Apache-2.0"

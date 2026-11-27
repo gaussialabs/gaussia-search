@@ -67,7 +67,7 @@ def main():
     csv_path = os.path.join(HERE, "synthetic.csv")
     if not os.path.exists(csv_path):
         write_csv(csv_path)
-    doc = run(read_any(csv_path), Config())
+    doc = run([read_any(csv_path)], Config())
     with open(os.path.join(HERE, "synthetic.expected.json"), "w", encoding="ascii") as f:
         f.write(pretty_json(doc))
     print(doc["result_hash"])

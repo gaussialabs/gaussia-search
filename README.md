@@ -8,13 +8,14 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.1.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.2.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
 
-- Reads a local TESS SPOC light curve (FITS, `PDCSAP_FLUX`) or a `time,flux[,quality]` CSV.
-- Quality mask → normalize → sliding-median detrend → upward outlier clip.
+- Reads local TESS SPOC light curves (FITS, `PDCSAP_FLUX`) or `time,flux[,quality]` CSVs.
+- Quality mask → normalize → sliding-median detrend → upward outlier clip, per file.
+- Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
 - BLS search (`astropy.timeseries.BoxLeastSquares`) over a log-uniform period grid
   (0.5 d to 20 d or half the baseline) and 8 durations (1 h to 6 h).
 - Iterative peaks: finds the best signal, masks its transits, searches again (top 3).
