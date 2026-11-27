@@ -5,10 +5,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 
 from . import __version__
 from .canonical import HASH_FIELD, pretty_json, result_hash
-from .lightcurve import InputError, read_any
+from .lightcurve import InputError, read_any, read_spoc_fits
+from .mast import FetchError, download, list_products, parse_sectors
 from .pipeline import Config, SearchError, run
 
 EXIT_OK = 0
@@ -82,6 +84,45 @@ def cmd_file(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def fetch_tic(tic: int, sectors: list[int] | None, dest_dir: str) -> list[str]:
+    """Download the SPOC 2-min light curves of ``tic`` for ``sectors`` (all if None)."""
+    available = list_products(tic)
+    if not available:
+        raise FetchError(f"MAST lists no SPOC 2-minute light curves for TIC {tic}")
+    if sectors is None:
+        sectors = sorted(available)
+    missing = [s for s in sectors if s not in available]
+    if missing:
+        raise FetchError(
+            f"TIC {tic} has no SPOC 2-minute light curve in sector(s) {missing}; "
+            f"available: {sorted(available)}"
+        )
+    paths = []
+    for s in sectors:
+        print(f"fetching sector {s}: {available[s]}", file=sys.stderr)
+        paths.append(download(available[s], dest_dir))
+    return paths
+
+
+def cmd_tic(a: argparse.Namespace) -> int:
+    if a.tic <= 0:
+        raise InputError("TIC ID must be a positive integer")
+    sectors = parse_sectors(a.sectors) if a.sectors else None
+    with tempfile.TemporaryDirectory(prefix="gaussia-search-") as tmp:
+        paths = fetch_tic(a.tic, sectors, tmp)
+        lcs = [read_spoc_fits(p) for p in paths]
+    for lc in lcs:
+        if lc.source["tic"] != a.tic:
+            raise InputError(f"{lc.source['name']}: header TICID {lc.source['tic']} != {a.tic}")
+    target = {
+        "tic": a.tic,
+        "sectors_requested": sectors,
+        "product": "TESS SPOC 2-min PDCSAP_FLUX",
+    }
+    _emit(run(lcs, _config(a), target=target), a.json)
+    return EXIT_OK
+
+
 def cmd_hash(a: argparse.Namespace) -> int:
     try:
         with open(a.result, encoding="utf-8") as f:
@@ -120,6 +161,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_search_options(pf)
     pf.set_defaults(func=cmd_file)
 
+    pt = sub.add_parser("tic", help="fetch a TIC's SPOC 2-min light curves from MAST and search")
+    pt.add_argument("tic", type=int)
+    pt.add_argument(
+        "--sectors", help="sectors to use, e.g. 61-65 or 2,5,8 (default: all available)"
+    )
+    _add_search_options(pt)
+    pt.set_defaults(func=cmd_tic)
+
     ph = sub.add_parser("hash", help="recompute and check the result_hash of a result JSON")
     ph.add_argument("result")
     ph.set_defaults(func=cmd_hash)
@@ -133,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
     except InputError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_USAGE
+    except FetchError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return EXIT_DATA
     except SearchError as e:
         print(f"error: {e}", file=sys.stderr)
         return EXIT_DATA
