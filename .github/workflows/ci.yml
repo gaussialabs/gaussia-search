@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.22"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+      - name: CLI runs
+        run: |
+          uv run gaussia-search --version
+          uv run gaussia-search --help > /dev/null
+          uv run gaussia-search file tests/vectors/synthetic.csv --json out.json
+          uv run gaussia-search hash out.json
+          # A missing input must exit 2.
+          uv run gaussia-search file does-not-exist.csv || test $? -eq 2
