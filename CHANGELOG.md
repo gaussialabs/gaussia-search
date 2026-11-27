@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.0
+
+- Vetting metrics per peak (`vetting`): odd and even transit depths with errors and their
+  difference in σ, plus the depth and σ of a box at phase 0.5 (secondary eclipse).
+- `flags`: `odd_even_mismatch` and `secondary_eclipse` when the metric exceeds 3σ (`vet_sigma`).
+- Tests: synthetic eclipsing binaries trip the flags (unequal eclipses, a secondary at
+  phase 0.5, and the forced half-period fold); a clean transit raises none.
+
 ## v0.4.0
 
 - Download cache for `tic`: files are kept under their MAST names in

@@ -8,7 +8,7 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.4.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.5.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
@@ -25,12 +25,15 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
   (0.5 d to 20 d or half the baseline) and 8 durations (1 h to 6 h).
 - Iterative peaks: finds the best signal, masks its transits, searches again (top 3).
 - Reports period, t0, duration, depth, SNR, power and transit count per peak.
+- Vetting numbers per peak: odd vs even transit depth and a secondary eclipse check at
+  phase 0.5, with `odd_even_mismatch` / `secondary_eclipse` flags above 3σ. These are
+  the standard eclipsing-binary tests; they flag, they do not decide.
 - Canonical JSON with a `result_hash` (sha256), input file hashes and tool versions.
 - `gaussia-search hash` recomputes and checks the hash of any result file.
 
 ## What it does not do (yet)
 
-- No vetting tests (odd/even depths, secondary eclipse), no catalog cross-match, no AI
+- No transit shape test, no catalog cross-match (known TOIs are not filtered), no AI
   filter, no review, no on-chain seal, no payouts.
 - No GPU code. BLS runs on the CPU through astropy.
 - Results are **signals**, not candidates and never planets.

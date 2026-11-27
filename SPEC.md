@@ -106,6 +106,8 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 | `power` | BLS log-likelihood improvement |
 | `n_transits` | transits in the searched data that contain at least one point |
 | `n_in_transit` | points inside those transits |
+| `vetting` | from astropy `BoxLeastSquares.compute_stats` at the peak: `depth_odd`, `depth_odd_err`, `depth_even`, `depth_even_err` (depth of odd and even numbered transits), `odd_even_sigma` = `|odd − even| / sqrt(err_odd² + err_even²)`, `secondary_depth`, `secondary_depth_err` (box depth at phase 0.5, same duration), `secondary_sigma` = depth / err |
+| `flags` | `odd_even_mismatch` if `odd_even_sigma > vet_sigma` [`3`]; `secondary_eclipse` if `secondary_sigma > vet_sigma`. Empty list if neither. |
 
 ## 6. What can break byte equality
 
