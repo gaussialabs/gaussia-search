@@ -190,24 +190,47 @@ def search_arrays(t: np.ndarray, y: np.ndarray, cfg: Config) -> tuple[list[dict]
     return peaks, {"grid": grid, "noise_ppm": sigma * 1e6}
 
 
-def run(lc: LightCurve, cfg: Config, target: dict | None = None) -> dict:
-    """Run the full search over one light curve and return the sealed result."""
-    t, y, st = prepare(lc, cfg)
+def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None) -> dict:
+    """Search one or more segments (e.g. TESS sectors) together.
+
+    Each segment is masked, normalized, detrended and clipped on its own, so flux
+    offsets between sectors and trends near sector edges do not leak across. The
+    cleaned segments are then merged into one time series for the BLS search.
+    The result does not depend on the order the segments are given in.
+    """
+    if not lcs:
+        raise InputError("no light curves to search")
+    hashes = [lc.source["sha256"] for lc in lcs]
+    if len(set(hashes)) != len(hashes):
+        raise InputError("the same file was given more than once")
+    ts, ys, segs = [], [], []
+    for lc in lcs:
+        t, y, st = prepare(lc, cfg)
+        ts.append(t)
+        ys.append(y)
+        segs.append({**lc.source, **st})
+    t = np.concatenate(ts)
+    y = np.concatenate(ys)
+    order = np.lexsort((y, t))  # by time, ties by flux: independent of input order
+    t, y = t[order], y[order]
     if t.size < cfg.min_points:
         raise SearchError(f"only {t.size} usable points (need {cfg.min_points})")
     peaks, info = search_arrays(t, y, cfg)
+    sectors = sorted({s["sector"] for s in segs if s.get("sector") is not None})
     doc = {
         "schema": SCHEMA,
         "tool": tool_versions(),
         "target": target,
-        "input": {**lc.source, **st},
+        "inputs": sorted(segs, key=lambda s: (s["sha256"], s["name"])),
         "config": cfg.to_dict(),
         "data": {
+            "n_segments": len(segs),
             "n_points": int(t.size),
             "time_start": float(t[0]),
             "time_end": float(t[-1]),
             "baseline_days": float(t[-1] - t[0]),
             "noise_ppm": info["noise_ppm"],
+            "sectors": sectors,
         },
         "grid": info["grid"],
         "peaks": peaks,

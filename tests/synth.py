@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 
 from gaussia_search.lightcurve import LightCurve
@@ -47,10 +49,11 @@ def make_lc(
         rel -= box_dips(t, 2 * period, t0 + period, duration, alt_depth)
     if secondary_depth:
         rel -= box_dips(t, period, t0 + 0.5 * period, duration, secondary_depth)
+    fake_sha = hashlib.sha256(f"{name}:{seed}:{start}".encode()).hexdigest()
     source = {
         "kind": "csv",
         "name": name,
-        "sha256": "0" * 64,
+        "sha256": fake_sha,
         "bytes": 0,
         "tic": None,
         "sector": None,

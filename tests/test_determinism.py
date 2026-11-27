@@ -12,27 +12,27 @@ CSV = os.path.join(VEC, "synthetic.csv")
 
 
 def test_same_input_same_bytes():
-    a = pretty_json(run(read_any(CSV), Config()))
-    b = pretty_json(run(read_any(CSV), Config()))
+    a = pretty_json(run([read_any(CSV)], Config()))
+    b = pretty_json(run([read_any(CSV)], Config()))
     assert a == b
 
 
 def test_result_hash_matches_content():
-    doc = run(read_any(CSV), Config())
+    doc = run([read_any(CSV)], Config())
     assert doc["result_hash"] == result_hash(doc)
     assert doc["result_hash"].startswith("sha256:") and len(doc["result_hash"]) == 71
 
 
 def test_any_change_changes_hash():
-    doc = run(read_any(CSV), Config())
+    doc = run([read_any(CSV)], Config())
     tampered = json.loads(pretty_json(doc))
     tampered["peaks"][0]["period_days"] += 1e-6
     assert result_hash(tampered) != doc["result_hash"]
 
 
 def test_config_is_part_of_the_hash():
-    a = run(read_any(CSV), Config())
-    b = run(read_any(CSV), Config(top_n=2))
+    a = run([read_any(CSV)], Config())
+    b = run([read_any(CSV)], Config(top_n=2))
     assert a["result_hash"] != b["result_hash"]
 
 
@@ -49,6 +49,6 @@ def test_golden_vector():
     assert have["gaussia_search"] == want["gaussia_search"], (
         "vector is from another release: run tests/vectors/make_vectors.py"
     )
-    doc = run(read_any(CSV), Config())
+    doc = run([read_any(CSV)], Config())
     assert pretty_json(doc) == expected_text
     assert doc["result_hash"] == expected["result_hash"]

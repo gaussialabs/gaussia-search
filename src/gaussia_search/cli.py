@@ -77,8 +77,8 @@ def _emit(doc: dict, out: str | None) -> None:
 
 
 def cmd_file(a: argparse.Namespace) -> int:
-    lc = read_any(a.path)
-    _emit(run(lc, _config(a)), a.json)
+    lcs = [read_any(p) for p in a.paths]
+    _emit(run(lcs, _config(a)), a.json)
     return EXIT_OK
 
 
@@ -113,8 +113,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"gaussia-search {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    pf = sub.add_parser("file", help="search a local SPOC FITS or CSV light curve")
-    pf.add_argument("path")
+    pf = sub.add_parser(
+        "file", help="search local SPOC FITS or CSV light curves (several = stitched)"
+    )
+    pf.add_argument("paths", nargs="+", metavar="path")
     _add_search_options(pf)
     pf.set_defaults(func=cmd_file)
 
