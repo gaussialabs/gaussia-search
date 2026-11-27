@@ -13,6 +13,7 @@ from .canonical import HASH_FIELD, pretty_json, result_hash
 from .lightcurve import InputError, read_any, read_spoc_fits
 from .mast import FetchError, download, list_products, parse_sectors
 from .pipeline import Config, SearchError, default_workers, run
+from .progress import Progress
 
 EXIT_OK = 0
 EXIT_MISMATCH = 1
@@ -41,6 +42,12 @@ def _add_search_options(p: argparse.ArgumentParser) -> None:
         type=float,
         default=d.detrend_window_days,
         help=f"detrend window in days (default {d.detrend_window_days})",
+    )
+    p.add_argument(
+        "--progress",
+        choices=["text", "jsonl", "none"],
+        default="text",
+        help="stderr progress: short text (default), JSON Lines for a node, or none",
     )
     p.add_argument(
         "--detrend",
@@ -75,43 +82,50 @@ def _summary(doc: dict) -> str:
         lines.append(
             f"#{p['rank']}  P={p['period_days']:.5f} d  t0={p['t0']:.4f}  "
             f"dur={p['duration_days'] * 24:.2f} h  depth={p['depth_ppm']:.0f} ppm  "
-            f"SNR={p['snr']:.1f}  transits={p['n_transits']}"
+            f"SNR={p['snr']:.1f}  SDE={p['sde']:.1f}  transits={p['n_transits']}"
+            + (f"  flags={','.join(p['flags'])}" if p["flags"] else "")
         )
     lines.append(doc[HASH_FIELD])
     return "\n".join(lines)
 
 
-def _emit(doc: dict, out: str | None) -> None:
+def _emit(doc: dict, out: str | None, progress: Progress) -> None:
     text = pretty_json(doc)
     if out:
         with open(out, "w", encoding="ascii") as f:
             f.write(text)
-        print(_summary(doc), file=sys.stderr)
     else:
         sys.stdout.write(text)
-        print(_summary(doc), file=sys.stderr)
+    progress("result", result_hash=doc[HASH_FIELD], out=out)
+    if progress.mode == "text":
+        print(_summary(doc), file=progress.stream)
 
 
 def cmd_file(a: argparse.Namespace) -> int:
     lcs = [read_any(p) for p in a.paths]
-    _emit(run(lcs, _config(a), workers=a.workers), a.json)
+    _emit(run(lcs, _config(a), workers=a.workers, progress=a.progress), a.json, a.progress)
     return EXIT_OK
 
 
 def fetch_tic(
-    tic: int, sectors: list[int] | None, cache_root: str, offline: bool = False
+    tic: int,
+    sectors: list[int] | None,
+    cache_root: str,
+    offline: bool = False,
+    progress: Progress | None = None,
 ) -> list[str]:
     """Return local paths of the SPOC 2-min light curves of ``tic`` (all sectors if None).
 
     When sectors are given and all of them are already cached, MAST is not contacted.
     Otherwise the product list is fetched and only missing files are downloaded.
     """
+    progress = progress or Progress("none")
     dest = cache.mast_dir(cache_root)
     if sectors is not None:
         hits = {s: cache.cached_sector(cache_root, tic, s) for s in sectors}
         if all(hits.values()):
             for s in sectors:
-                print(f"sector {s}: cached {hits[s]}", file=sys.stderr)
+                progress("fetch", sector=s, obs_id=hits[s], status="cached")
             return [os.path.join(dest, f"{hits[s]}_lc.fits") for s in sectors]
         if offline:
             missing = [s for s, h in hits.items() if not h]
@@ -133,10 +147,10 @@ def fetch_tic(
     for s in sectors:
         hit = cache.cached_path(cache_root, available[s])
         if hit:
-            print(f"sector {s}: cached {available[s]}", file=sys.stderr)
+            progress("fetch", sector=s, obs_id=available[s], status="cached")
             paths.append(hit)
         else:
-            print(f"sector {s}: downloading {available[s]}", file=sys.stderr)
+            progress("fetch", sector=s, obs_id=available[s], status="downloading")
             paths.append(download(available[s], dest))
     return paths
 
@@ -147,11 +161,11 @@ def cmd_tic(a: argparse.Namespace) -> int:
     sectors = parse_sectors(a.sectors) if a.sectors else None
     if a.no_cache:
         with tempfile.TemporaryDirectory(prefix="gaussia-search-") as tmp:
-            paths = fetch_tic(a.tic, sectors, tmp)
+            paths = fetch_tic(a.tic, sectors, tmp, progress=a.progress)
             lcs = [read_spoc_fits(p) for p in paths]
     else:
         root = a.cache_dir or cache.default_dir()
-        paths = fetch_tic(a.tic, sectors, root, offline=a.offline)
+        paths = fetch_tic(a.tic, sectors, root, offline=a.offline, progress=a.progress)
         lcs = [read_spoc_fits(p) for p in paths]
     for lc in lcs:
         if lc.source["tic"] != a.tic:
@@ -161,7 +175,8 @@ def cmd_tic(a: argparse.Namespace) -> int:
         "sectors_requested": sectors,
         "product": "TESS SPOC 2-min PDCSAP_FLUX",
     }
-    _emit(run(lcs, _config(a), target=target, workers=a.workers), a.json)
+    doc = run(lcs, _config(a), target=target, workers=a.workers, progress=a.progress)
+    _emit(doc, a.json, a.progress)
     return EXIT_OK
 
 
@@ -224,17 +239,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
+    a.progress = Progress(getattr(a, "progress", "text"))
     try:
         return a.func(a)
     except InputError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return EXIT_USAGE
-    except FetchError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return EXIT_DATA
-    except SearchError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return EXIT_DATA
+        code, msg = EXIT_USAGE, str(e)
+    except (FetchError, SearchError) as e:
+        code, msg = EXIT_DATA, str(e)
+    if a.progress.mode == "none":
+        print(f"error: {msg}", file=sys.stderr)
+    else:
+        a.progress("error", message=msg, exit_code=code)
+    return code
 
 
 if __name__ == "__main__":

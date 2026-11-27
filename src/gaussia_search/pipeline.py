@@ -19,6 +19,7 @@ from . import __version__
 from .canonical import seal
 from .detrend import BIWEIGHT_C, sliding_biweight, sliding_median
 from .lightcurve import InputError, LightCurve
+from .progress import nan_to_none
 
 SCHEMA = "gaussia-search/result/v1"
 
@@ -186,8 +187,12 @@ def bls_power(bls, periods: np.ndarray, durations: np.ndarray, cfg: Config, work
     )
 
 
+def _quiet(event: str, **fields) -> None:
+    return None
+
+
 def search_arrays(
-    t: np.ndarray, y: np.ndarray, cfg: Config, workers: int = 1
+    t: np.ndarray, y: np.ndarray, cfg: Config, workers: int = 1, progress=_quiet
 ) -> tuple[list[dict], dict]:
     """Iterative BLS: find the best peak, mask its transits, search again, top_n times."""
     from astropy.timeseries import BoxLeastSquares
@@ -204,6 +209,13 @@ def search_arrays(
         "period_max_days": float(periods[-1]),
         "log_step": float(math.log(periods[1] / periods[0])) if periods.size > 1 else 0.0,
     }
+    progress(
+        "grid",
+        n_points=int(t.size),
+        n_periods=grid["n_periods"],
+        period_min_days=grid["period_min_days"],
+        period_max_days=grid["period_max_days"],
+    )
     peaks: list[dict] = []
     active = np.ones(t.size, dtype=bool)
     for rank in range(1, cfg.top_n + 1):
@@ -269,12 +281,29 @@ def search_arrays(
                 "flags": flags,
             }
         )
+        p = peaks[-1]
+        progress(
+            "peak",
+            rank=rank,
+            period_days=period,
+            t0=t0,
+            depth_ppm=p["depth_ppm"],
+            snr=nan_to_none(p["snr"]),
+            sde=nan_to_none(p["sde"]),
+            flags=flags,
+        )
         width = cfg.mask_width_factor * duration
         active &= ~bls.transit_mask(t, period, width, t0)
     return peaks, {"grid": grid, "noise_ppm": sigma * 1e6}
 
 
-def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None, workers: int = 1) -> dict:
+def run(
+    lcs: list[LightCurve],
+    cfg: Config,
+    target: dict | None = None,
+    workers: int = 1,
+    progress=_quiet,
+) -> dict:
     """Search one or more segments (e.g. TESS sectors) together.
 
     Each segment is masked, normalized, detrended and clipped on its own, so flux
@@ -293,13 +322,14 @@ def run(lcs: list[LightCurve], cfg: Config, target: dict | None = None, workers:
         ts.append(t)
         ys.append(y)
         segs.append({**lc.source, **st})
+        progress("segment", name=lc.source["name"], sector=lc.source.get("sector"), **st)
     t = np.concatenate(ts)
     y = np.concatenate(ys)
     order = np.lexsort((y, t))  # by time, ties by flux: independent of input order
     t, y = t[order], y[order]
     if t.size < cfg.min_points:
         raise SearchError(f"only {t.size} usable points (need {cfg.min_points})")
-    peaks, info = search_arrays(t, y, cfg, workers=workers)
+    peaks, info = search_arrays(t, y, cfg, workers=workers, progress=progress)
     sectors = sorted({s["sector"] for s in segs if s.get("sector") is not None})
     doc = {
         "schema": SCHEMA,
