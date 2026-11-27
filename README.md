@@ -8,7 +8,7 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.8.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.9.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
@@ -67,6 +67,26 @@ sha256:83dd41667ad4b85deb8494b1f4f47379c4ea1af15c723d054298a0bcd42743e4
 Peak 1 is the injected transit. Peaks 2 and 3 (SNR ≈ 5) are noise; the tool reports
 them because it always returns `top_n` peaks. The full JSON is
 [`tests/vectors/synthetic.expected.json`](tests/vectors/synthetic.expected.json).
+
+## Docker
+
+```sh
+docker build -t gaussia-search .
+docker run --rm -v gaussia-cache:/cache gaussia-search tic 307210830 --sectors 61-65 --progress jsonl > result.json
+```
+
+The image is `python:3.12.13-slim-trixie` plus the locked dependencies, both base images
+pinned by digest, running as a non-root user, with the download cache at `/cache`. The
+container's output on the golden vector is byte-identical to `tests/vectors/synthetic.expected.json`
+(checked in CI), and on TIC 307210830 sectors 61-65 it gives the same `result_hash` as a
+local `uv` install on the dev machine.
+
+## Progress for nodes
+
+`--progress jsonl` writes one JSON object per line to stderr (`fetch`, `segment`, `grid`,
+`peak`, `result`, `error` with the exit code). `--progress none` is silent. Progress is
+never part of the hashed result. Exit codes: 0 ok, 1 hash mismatch, 2 bad input, 3 fetch
+or search failure.
 
 ## Tests
 

@@ -135,12 +135,12 @@
       }
     }
   ],
-  "result_hash": "sha256:659626d3de6767452f87df9adfaa06de2aefd5e59e9de1ed0cd44380e5937e43",
+  "result_hash": "sha256:b69f31570a70d5de459ab27f5ae67f152f1b817b0f7b09eda53b5c07aa4cf07e",
   "schema": "gaussia-search/result/v1",
   "target": null,
   "tool": {
     "astropy": "8.0.2",
-    "gaussia_search": "0.8.0",
+    "gaussia_search": "0.9.0",
     "numpy": "2.5.4",
     "python": "3.12.13"
   }

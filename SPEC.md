@@ -116,7 +116,13 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 | `vetting` | from astropy `BoxLeastSquares.compute_stats` at the peak: `depth_odd`, `depth_odd_err`, `depth_even`, `depth_even_err` (depth of odd and even numbered transits), `odd_even_sigma` = `|odd − even| / sqrt(err_odd² + err_even²)`, `secondary_depth`, `secondary_depth_err` (box depth at phase 0.5, same duration), `secondary_sigma` = depth / err, `max_transit_fraction` = largest per-transit log-likelihood / sum of the positive ones (how much of the signal one event carries) |
 | `flags` | `odd_even_mismatch` if `odd_even_sigma > vet_sigma` [`3`]; `secondary_eclipse` if `secondary_sigma > vet_sigma`; `single_transit` if `n_transits < 2` or `max_transit_fraction > single_event_fraction` [`0.8`]. Empty list if none. |
 
-## 6. What can break byte equality
+## 6. Reference environment
+
+The Docker image in this repo (base images pinned by digest, `uv.lock`) is the reference
+environment. Its output on `tests/vectors/synthetic.csv` must equal
+`tests/vectors/synthetic.expected.json` byte for byte.
+
+## 7. What can break byte equality
 
 - Any library version difference (they are hashed on purpose; use the pinned lock file).
 - A different input file: MAST may reprocess a sector; the file `sha256` shows that.

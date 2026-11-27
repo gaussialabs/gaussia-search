@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.0
+
+- Dockerfile: `python:3.12.13-slim-trixie` and `uv` 0.12.22 pinned by digest, locked deps,
+  non-root user, cache volume at `/cache`. CI builds it and checks that the container output
+  on the golden vector is byte-identical to the committed file.
+- `--progress jsonl|text|none`: JSON Lines events on stderr (`fetch`, `segment`, `grid`,
+  `peak`, `result`, `error` with exit code) for a node to follow a job. Not hashed.
+- The text summary now shows SDE and flags.
+- Tests: the JSONL stream lists every stage, progress mode does not change the result,
+  errors carry the exit code.
+
 ## v0.8.0
 
 - `sde` per peak: signal detection efficiency of the periodogram, (max − mean) / std, summed
