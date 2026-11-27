@@ -11,7 +11,7 @@ results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
 **Status: v0.9.2.** This repo is the first working piece of Gaussia. The rest of the
 system in the whitepaper (job coordinator, matching, AI filter, review page, contracts,
-payouts) is not built yet; see [What is and isn't here](#what-is-and-isnt-here).
+payouts) is in progress; see [What is and isn't here](#what-is-and-isnt-here).
 
 ## Real run: L 98-59 (TIC 307210830)
 
@@ -50,7 +50,7 @@ hashes and every vetting number, is
 re-downloads these five sectors and asserts all three periods within 2e-4.
 
 These are known planets (TOI-175). Finding them shows the search works; it is not a
-discovery. The catalog cross-match that would filter them out is not built yet.
+discovery. Filtering them out with a catalog cross-match is in progress here (the Gaussia app and gaussia-mcp already do that check).
 
 ## What it does
 
@@ -96,7 +96,7 @@ How this repo maps to the [whitepaper](https://gaussia.app) steps:
 | Search: download public TESS light curves, detrend, BLS with pinned open-source tools | Yes: this repo |
 | Same container on every node, pinned by digest; anyone can re-run any job | Yes: Dockerfile + `uv.lock`; same input gives the same `result_hash` |
 | Hash of the result for blind matching | Yes: `result_hash` (SPEC.md). The commit-reveal protocol itself is not here |
-| Standard binary tests: odd/even depths, secondary eclipse | Yes, as metrics and flags. Transit shape test: not yet |
+| Standard binary tests: odd/even depths, secondary eclipse | Yes, as metrics and flags. Transit shape test: in progress |
 | GPU-accelerated BLS | Planned. BLS runs on the CPU (threaded) today |
 | Two-node matching, third-node tiebreak, job coordinator | Planned, not in this repo |
 | AI filter, catalog cross-match against TOIs | Planned, not in this repo |
@@ -169,7 +169,7 @@ vectors, JSONL progress, CLI exit codes and option validation.
 ## Honest limits
 
 - TESS has been searched by many pipelines. Most strong signals this finds will be known
-  TOIs, and nothing here filters them yet.
+  TOIs; this tool does not filter them (the cross-match step is in progress).
 - BLS fits a box. The shortest duration is 1 hour, so transits shorter than that (L 98-59
   d, 0.84 h) get a diluted depth (883 vs 1445 ppm above). Depth from a 1-day running
   median plus a box fit is roughly 10% low for a 3-hour transit on synthetic data.
@@ -179,7 +179,7 @@ vectors, JSONL progress, CLI exit codes and option validation.
 - A full cache hit skips the MAST query, so a cached file stays in use if MAST later
   reprocesses that sector. The input `sha256` shows which file was searched.
 - Byte equality is tested on x86-64 Linux (host venv and the Docker image) with the
-  versions in `uv.lock`. Other CPUs and platforms are not tested yet. Rounding to 8
+  versions in `uv.lock`. Other CPUs and platforms are untested. Rounding to 8
   significant digits hides last-bit noise except when a value sits right on a rounding
   edge.
 - Every release changes `result_hash` (the tool version is hashed on purpose), so both

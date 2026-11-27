@@ -142,4 +142,4 @@ environment. Its output on `tests/vectors/synthetic.csv` must equal
   avoids numpy's CPU-specific vectorized `exp`. astropy's BLS and numpy's median run
   compiled code from the pinned wheels. Rounding to 8 significant digits hides last-bit
   noise in all but rare cases where a value sits on a rounding edge. Byte equality is
-  tested on x86-64 Linux; other platforms are not tested yet.
+  tested on x86-64 Linux; other platforms are untested.
