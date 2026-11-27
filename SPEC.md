@@ -88,7 +88,9 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 8. **BLS:** `astropy.timeseries.BoxLeastSquares` with constant `dy = σ` (from step 5),
    objective `likelihood`, method `fast`, bin oversample `10`. The `fast` method snaps
    durations to multiples of `min(durations)/10`, so a reported duration can be e.g.
-   `0.124` for the `0.125` grid value.
+   `0.124` for the `0.125` grid value. The grid may be split into contiguous chunks run on
+   threads (`--workers`); each period is computed independently, the chunks are joined in
+   grid order, and the result is bit-identical to one call. `workers` is not hashed.
 9. **Peaks** [`top_n 3`]: take the period with the highest power (first one on ties),
    record it, mask every point within `± duration` of its transits (`mask_width_factor 2`
    × duration total), and search the remaining points again. Stop after `top_n` peaks or
@@ -113,7 +115,8 @@ Times are in days (BTJD = BJD − 2457000 for SPOC files). Defaults in brackets.
 
 - Any library version difference (they are hashed on purpose; use the pinned lock file).
 - A different input file: MAST may reprocess a sector; the file `sha256` shows that.
-- Floating point: the pipeline uses no randomness, clocks or threads, and the period grid
+- Floating point: the pipeline uses no randomness or clocks, threads only split independent
+  periods (see step 8), and the period grid
   avoids numpy's CPU-specific vectorized `exp`. astropy's BLS and numpy's median run
   compiled code from the pinned wheels. Rounding to 8 significant digits hides last-bit
   noise in all but rare cases where a value sits on a rounding edge. Byte equality is

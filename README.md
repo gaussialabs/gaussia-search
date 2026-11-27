@@ -8,7 +8,7 @@ job runs on two random nodes, and each node commits a hash of its result before 
 the other's (blind matching). That only works if two honest nodes get byte-identical
 results, so this tool defines its output down to the byte ([SPEC.md](SPEC.md)).
 
-Status: v0.5.0, early. Gaussia itself is a concept; the node, coordinator, review page
+Status: v0.6.0, early. Gaussia itself is a concept; the node, coordinator, review page
 and contracts described in the whitepaper do not exist yet. This repo is the first piece.
 
 ## What it does
@@ -23,6 +23,9 @@ and contracts described in the whitepaper do not exist yet. This repo is the fir
 - Several files (e.g. sectors) are cleaned one by one, then stitched into one series.
 - BLS search (`astropy.timeseries.BoxLeastSquares`) over a log-uniform period grid
   (0.5 d to 20 d or half the baseline) and 8 durations (1 h to 6 h).
+- The BLS period grid runs on all CPU threads (`--workers`, max 16 by default) with
+  bit-identical output to a single thread: 5 sectors of L 98-59 (87k points, 36,703
+  periods, 3 peaks) take 9 s with 20 threads vs 43 s with one on the dev machine.
 - Iterative peaks: finds the best signal, masks its transits, searches again (top 3).
 - Reports period, t0, duration, depth, SNR, power and transit count per peak.
 - Vetting numbers per peak: odd vs even transit depth and a secondary eclipse check at
